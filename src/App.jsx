@@ -144,7 +144,7 @@ function drawTile(ctx,x,y,t,wx,wy){
 export default function App(){
  const canvasRef=useRef(null),gameRef=useRef(null),keysRef=useRef({}),dialogRef=useRef(null);
  const [hud,setHud]=useState({hp:6,gold:0,weapon:'Worn sword',quest:'Find Mira in the village.',charm:false,blade:false,level:1,potions:1,bossHp:12,bossAwake:false,target:{x:13,y:35},targetName:'Mira',task:'Find Mira in the village.'});
- const [dialog,setDialog]=useState(null),[ending,setEnding]=useState(''),[log,setLog]=useState(['You awaken on the old road. Find the keepers of Elder-glen.']);
+ const [dialog,setDialog]=useState(null),[ending,setEnding]=useState(''),[activeArchive,setActiveArchive]=useState(''),[log,setLog]=useState(['You awaken on the old road. Find the keepers of Elder-glen.']);
  const pushLog=useCallback((s)=>setLog(v=>[s,...v].slice(0,4)),[]);
  const sync=useCallback(()=>{const g=gameRef.current;if(!g)return;const objective=objectiveFor(g);setHud({hp:g.hp,gold:g.gold,weapon:g.blade?'Star-forged Blade':'Worn sword',quest:objective.task,target:objective.target,targetName:objective.name,direction:directionText(g,objective.target),sigils:g.sigils,charm:g.charm,blade:g.blade,mira:g.mira,rowan:g.rowan,level:g.level,potions:g.potions,bossHp:g.boss?.hp??12,bossAwake:!!g.boss?.awake});},[]);
  const action=useCallback((type,dx=0,dy=0)=>{
@@ -222,6 +222,11 @@ export default function App(){
  return <main className="rpg-shell">
   <header className="rpg-header"><div className="rpg-crest">♜</div><div><div className="rpg-kicker">AN OPEN-WORLD PIXEL FANTASY RPG</div><h1>VESPERYN</h1><p>THE KINGDOM BEYOND THE VEIL</p></div><div className="chapter-mark">CHAPTER I <b>·</b> THE FALLING VEIL</div></header>
   <section className="rpg-intro"><b>YOUR MISSION</b><span>Follow the gold marker on the map. Walk beside a character and press E. In their dialogue, press LISTEN TO THE TALE. Complete the four journal steps to unlock the secret ending.</span></section>
+
+  <nav className="archive-launchers" aria-label="Adventure archives">
+   <button className="archive-launcher cards-launcher" onClick={()=>setActiveArchive('cards')}><span className="archive-icon">▤</span><span className="archive-copy"><b>CARDS</b><small>CHARACTERS · CREATURES · COLLECTIBLES</small></span><span className="archive-open">OPEN COLLECTION ↗</span></button>
+   <button className="archive-launcher chronicles-launcher" onClick={()=>setActiveArchive('chronicles')}><span className="archive-icon">✧</span><span className="archive-copy"><b>CHRONICLES</b><small>YOUR STORY · DISCOVERIES · RECENT EVENTS</small></span><span className="archive-open">READ CHRONICLES ↗</span></button>
+  </nav>
   <div className="rpg-layout">
    <section className="world-panel"><div className="world-bar"><span>THE VEILED LANDS</span><span>PIXEL WORLD · EXPLORE FREELY</span></div><div className="canvas-frame"><canvas ref={canvasRef} width={VIEW_W*TILE} height={VIEW_H*TILE} aria-label="Vesperyn pixel-art game world"/></div>
     <div className="game-controls"><div className="dpad">{button('▲','move',0,-1)}<div>{button('◀','move',-1,0)}{button('▼','move',0,1)}{button('▶','move',1,0)}</div></div><div className="key-guide"><span><b>WASD / ARROWS</b> MOVE</span><span><b>E</b> INTERACT</span><span><b>SPACE</b> ATTACK</span><span><b>Q</b> POTION</span></div><div className="action-row">{button('✦ INTERACT','interact')}{button('⚔ ATTACK','attack')}</div></div>
@@ -235,6 +240,19 @@ export default function App(){
    </aside>
   </div>
   <footer className="rpg-footer">VESPERYN <b>✦</b> A KINGDOM OF SHADOWS, SECRETS & SECOND CHANCES</footer>
+
+  {activeArchive&&<div className="rpg-overlay archive-overlay" onClick={()=>setActiveArchive('')}><section className="archive-dialog" onClick={e=>e.stopPropagation()}>
+   <div className="archive-dialog-head"><div><div className="rpg-kicker">THE KINGDOM BEYOND THE VEIL</div><h2>{activeArchive==='cards'?'THE FIELD CARDS':'THE CHRONICLES'}</h2><p>{activeArchive==='cards'?'A living collection of allies, creatures and legendary foes.':'The journey so far, preserved as the story unfolds.'}</p></div><button className="archive-close" onClick={()=>setActiveArchive('')} aria-label="Close archive">✕</button></div>
+   {activeArchive==='cards'?<div className="collection-grid">
+    <div className="collection-card hero-card"><span className="collection-symbol">♜</span><b>THE VEILWALKER</b><small>HERO · YOU</small><p>Bearer of the old road. Your choices decide whether dawn returns.</p><em>DISCOVERED</em></div>
+    {NPCS.map(n=>{const found=(n.id==='mira'&&hud.mira)||(n.id==='rowan'&&hud.rowan)||(n.id==='wisp'&&hud.blade)||(n.id==='scout'&&hud.blade);return <div className={'collection-card '+(found?'discovered':'')} key={n.id}><span className="collection-symbol">{n.id==='wisp'?'✧':'♙'}</span><b>{n.name}</b><small>{n.role.toUpperCase()}</small><p>{found?'Their part in the old oath is now known.':'A figure yet to be found on your journey.'}</p><em>{found?'DISCOVERED':'UNDISCOVERED'}</em></div>;})}
+    {[{name:'Moss Slime',desc:'A small guardian of the green paths.'},{name:'Thorn Wolf',desc:'A hunter of the forest roads.'},{name:'Gloom Wraith',desc:'A remnant drawn from the Veil.'},{name:'Cave Bat',desc:'A skittish cave-dweller.'},{name:'Bramble Beetle',desc:'Armoured by the wilds.'},{name:'Hollow Knight',desc:'An oath-bound warrior.'},{name:'Veil Moth',desc:'A pale spirit of the grove.'},{name:'The Three Wardens',desc:'Ember, Frost and Root guard the ancient seals.'},{name:'The Ash King',desc:'The fallen prince behind the Veil.'}].map((item,i)=><div className="collection-card creature-card" key={item.name}><span className="collection-symbol">{['◉','♞','☠','✦'][i%4]}</span><b>{item.name}</b><small>FIELD GUIDE</small><p>{item.desc}</p><em>{i===7&&Object.values(hud.sigils||{}).every(Boolean)?'SEALS CLAIMED':'IN THE VEILED LANDS'}</em></div>)}
+   </div>:<div className="chronicle-content">
+    <div className="chronicle-current"><span>YOUR CURRENT CHAPTER</span><h3>{Object.values(hud.sigils||{}).filter(Boolean).length===3?'THE ASHEN CITADEL':hud.blade?'THE THREE ANCIENT SEALS':hud.charm?'THE WHISPERING SHRINE':'THE FALLING VEIL'}</h3><p>{hud.quest}</p></div>
+    <h3 className="chronicle-section-title">RECENT EVENTS</h3><div className="chronicle-timeline">{log.map((entry,i)=><div className="chronicle-entry" key={i}><span className="chronicle-dot">{i===0?'✦':'·'}</span><p>{entry}</p></div>)}</div>
+    <div className="chronicle-lore"><b>THE PROPHECY</b><p>The Ash King will claim the throne unless the hidden oath is restored. Find the keepers, awaken the Star-forged Blade, claim the three seals, and decide the fate of Vesperyn.</p></div>
+   </div>}
+  </section></div>}
   {dialog&&<div className="rpg-overlay"><section className="rpg-dialog"><div className="card-heading">{dialog.role}</div><h2>{dialog.name}</h2><p>{dialog.lines.join(' ')}</p><div className="dialog-actions"><button className="game-button" onClick={()=>action('talk')}>LISTEN TO THE TALE</button><button className="game-button secondary" onClick={()=>{dialogRef.current=null;setDialog(null);}}>LEAVE</button></div></section></div>}
   {ending&&<div className="rpg-overlay"><section className="rpg-dialog ending-card"><div className="rpg-crest">♜</div><div className="rpg-kicker">THE CHRONICLES OF VESPERYN</div><h2>{ending==='secret'?'THE VEIL IS LIFTED':'THE ASH KING ASCENDS'}</h2><p>{ending==='secret'?'You found the keepers, uncovered the Moonstone, and claimed the Star-forged Blade. The Ash King falls. A hidden dawn breaks over Vesperyn.':'The Ash King claims the throne. The emerald banners fall. Vesperyn is swallowed by shadow. The prophecy is fulfilled.'}</p><button className="game-button" onClick={()=>window.location.reload()}>PLAY AGAIN</button></section></div>}
  </main>;
