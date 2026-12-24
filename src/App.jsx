@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
-const MAP_W=72, MAP_H=54, TILE=24, VIEW_W=25, VIEW_H=17;
+const MAP_W=96, MAP_H=72, TILE=24, VIEW_W=25, VIEW_H=17;
 const START={x:9,y:39};
 const NPCS=[
  {id:'mira',name:'Mira',role:'Village Keeper',x:13,y:35,color:'#e5b77e',lines:['The Ash King was once the kingdom’s sworn protector. He opened the Veil beneath the citadel, and something ancient answered. The capital fell in a single night.','My sister guarded the first half of the oath. I kept the second. Find Old Rowan. Together, our memories reveal the Moonstone hidden beneath this village.','Do not mistake this for a simple rescue. The Ash King knows you are coming. Every road north is watched.']},
@@ -17,16 +17,22 @@ const ENEMIES=[
  {id:'bat1',x:22,y:18,hp:2,name:'Cave Bat',kind:'bat'},
  {id:'beetle1',x:36,y:25,hp:3,name:'Bramble Beetle',kind:'beetle'},
  {id:'skeleton1',x:49,y:17,hp:3,name:'Hollow Knight',kind:'skeleton'},
- {id:'bat2',x:47,y:35,hp:2,name:'Veil Moth',kind:'moth'}
+ {id:'bat2',x:47,y:35,hp:2,name:'Veil Moth',kind:'moth'},
+ {id:'ember-warden',x:82,y:14,hp:9,name:'Ember Warden',kind:'boss',sigil:'ember'},
+ {id:'frost-warden',x:82,y:62,hp:9,name:'Frost Warden',kind:'boss',sigil:'frost'},
+ {id:'root-warden',x:14,y:62,hp:9,name:'Root Warden',kind:'boss',sigil:'root'}
 ];
 const key=(x,y)=>x+','+y;
-const CHESTS=[{x:24,y:34,item:'Health potion'},{x:35,y:18,item:'25 gold'},{x:50,y:31,item:'Moonstone shard'}];
+const CHESTS=[{x:24,y:34,item:'Health potion'},{x:35,y:18,item:'25 gold'},{x:50,y:31,item:'Moonstone shard'},{x:76,y:20,item:'Health potion'},{x:72,y:57,item:'25 gold'},{x:23,y:65,item:'Health potion'}];
 function objectiveFor(g){
  if(!g.mira)return {name:'Mira',target:{x:13,y:35},task:'Find Mira in the village. Walk beside her and press E.'};
  if(!g.rowan)return {name:'Old Rowan',target:{x:18,y:31},task:'Find Old Rowan, press E, then choose LISTEN TO THE TALE.'};
  if(!g.charm)return {name:'Old Well',target:{x:13,y:38},task:'Return to the village well (◉) and press E to uncover the Moonstone.'};
  if(!g.blade)return {name:'Whispering Shrine',target:{x:40,y:38},task:'Travel east to the shrine (✦) and press E to claim the Star-forged Blade.'};
- return {name:'Ashen Citadel',target:{x:64,y:5},task:'Travel to the Ashen Citadel. Reach its inner gate to face the Ash King.'};
+ const trials=[{id:'ember',name:'Ember Warden',target:{x:82,y:14},task:'Cross the Ashen Expanse and defeat the Ember Warden to claim the first seal.'},{id:'frost',name:'Frost Warden',target:{x:82,y:62},task:'Journey into the Frost March and defeat the Frost Warden to claim the second seal.'},{id:'root',name:'Root Warden',target:{x:14,y:62},task:'Descend into the Rootwild and defeat the Root Warden to claim the third seal.'}];
+ const next=trials.find(t=>!g.sigils?.[t.id]);
+ if(next)return next;
+ return {name:'Ashen Citadel',target:{x:64,y:5},task:'All three seals are yours. Return to the Ashen Citadel and confront the Ash King.'};
 }
 function directionText(from,to){
  const dx=to.x-from.x,dy=to.y-from.y;
@@ -37,6 +43,10 @@ function directionText(from,to){
 
 function terrain(x,y){
  if(x<0||y<0||x>=MAP_W||y>=MAP_H)return 'void';
+ if(x>=72&&y<34)return 'ashen';
+ if(x>=72&&y>=34)return 'frost';
+ if(x<20&&y>=55)return 'marsh';
+ if(x>=20&&x<48&&y>=55)return 'ruins';
  if((x<8&&y<27)||(x>60&&y<27)||(x>8&&x<22&&y<9)||(x>46&&x<59&&y>37))return 'forest';
  if(x>26&&x<35&&y>7&&y<15)return 'lake';
  if(x>7&&x<23&&y>27&&y<42)return 'village';
@@ -117,7 +127,7 @@ function drawDecor(ctx,x,y,t,wx,wy){
 }
 function drawTile(ctx,x,y,t,wx,wy){
  const px=x*TILE,py=y*TILE,seed=(wx*17+wy*31)%7;
- const palettes={grass:['#294b35','#31563b'],path:['#806f4b','#907d53'],forest:['#142f22','#1c3b29'],village:['#67543b','#786143'],grove:['#284b3d','#355d49'],citadel:['#343b3a','#414947'],lake:['#1b4d50','#236064'],void:['#08110d','#08110d']};
+ const palettes={grass:['#294b35','#31563b'],path:['#806f4b','#907d53'],forest:['#142f22','#1c3b29'],village:['#67543b','#786143'],grove:['#284b3d','#355d49'],citadel:['#343b3a','#414947'],lake:['#1b4d50','#236064'],ashen:['#594036','#694a3b'],frost:['#425c66','#526f7a'],marsh:['#30483b','#3d5948'],ruins:['#514b3d','#655c48'],void:['#08110d','#08110d']};
  const p=palettes[t]||palettes.grass;ctx.fillStyle=p[seed%2];ctx.fillRect(px,py,TILE,TILE);
  if(t==='grass'){ctx.fillStyle='#527348';ctx.fillRect(px+4+seed,py+7,2,4);ctx.fillRect(px+15,py+16-seed,2,3);}
  if(t==='path'){ctx.fillStyle='#ad9568';ctx.fillRect(px+5,py+5,3,2);ctx.fillRect(px+16,py+15,4,2);}
@@ -125,6 +135,10 @@ function drawTile(ctx,x,y,t,wx,wy){
  if(t==='village'){ctx.fillStyle='#a18a60';ctx.fillRect(px+3,py+5,18,14);ctx.fillStyle='#593b32';ctx.fillRect(px+1,py+3,22,5);ctx.fillStyle='#d0b77c';ctx.fillRect(px+10,py+12,4,7);}
  if(t==='grove'){ctx.fillStyle='#6f9a79';ctx.fillRect(px+4,py+4,3,3);ctx.fillRect(px+17,py+15,3,3);}
  if(t==='lake'){ctx.fillStyle='#65a69a';ctx.fillRect(px+4,py+8,9,2);ctx.fillRect(px+14,py+17,6,2);}
+ if(t==='ashen'){ctx.fillStyle='#8a5139';ctx.fillRect(px+4,py+5,3,8);ctx.fillStyle='#d58b55';ctx.fillRect(px+6,py+4,2,3);}
+ if(t==='frost'){ctx.fillStyle='#a7cbd0';ctx.fillRect(px+4,py+6,12,2);ctx.fillRect(px+14,py+16,6,2);}
+ if(t==='marsh'){ctx.fillStyle='#66835b';ctx.fillRect(px+4,py+15,3,7);ctx.fillRect(px+17,py+7,2,8);}
+ if(t==='ruins'){ctx.fillStyle='#91856a';ctx.fillRect(px+3,py+4,18,3);ctx.fillRect(px+5,py+7,3,12);ctx.fillRect(px+16,py+7,3,12);}
  if(t==='citadel'){ctx.fillStyle='#202b2b';ctx.fillRect(px+2,py+2,20,20);ctx.fillStyle='#707976';ctx.fillRect(px+5,py+5,14,14);ctx.fillStyle='#a9b0a9';ctx.fillRect(px+8,py+8,3,3);}
 }
 export default function App(){
@@ -132,7 +146,7 @@ export default function App(){
  const [hud,setHud]=useState({hp:6,gold:0,weapon:'Worn sword',quest:'Find Mira in the village.',charm:false,blade:false,level:1,potions:1,bossHp:12,bossAwake:false,target:{x:13,y:35},targetName:'Mira',task:'Find Mira in the village.'});
  const [dialog,setDialog]=useState(null),[ending,setEnding]=useState(''),[log,setLog]=useState(['You awaken on the old road. Find the keepers of Elder-glen.']);
  const pushLog=useCallback((s)=>setLog(v=>[s,...v].slice(0,4)),[]);
- const sync=useCallback(()=>{const g=gameRef.current;if(!g)return;const objective=objectiveFor(g);setHud({hp:g.hp,gold:g.gold,weapon:g.blade?'Star-forged Blade':'Worn sword',quest:objective.task,target:objective.target,targetName:objective.name,direction:directionText(g,objective.target),charm:g.charm,blade:g.blade,mira:g.mira,rowan:g.rowan,level:g.level,potions:g.potions,bossHp:g.boss?.hp??12,bossAwake:!!g.boss?.awake});},[]);
+ const sync=useCallback(()=>{const g=gameRef.current;if(!g)return;const objective=objectiveFor(g);setHud({hp:g.hp,gold:g.gold,weapon:g.blade?'Star-forged Blade':'Worn sword',quest:objective.task,target:objective.target,targetName:objective.name,direction:directionText(g,objective.target),sigils:g.sigils,charm:g.charm,blade:g.blade,mira:g.mira,rowan:g.rowan,level:g.level,potions:g.potions,bossHp:g.boss?.hp??12,bossAwake:!!g.boss?.awake});},[]);
  const action=useCallback((type,dx=0,dy=0)=>{
   const g=gameRef.current;if(!g||g.ending||(dialogRef.current&&type!=='talk'))return;
   if(type==='move'){
@@ -164,14 +178,14 @@ export default function App(){
    if(!e){pushLog('Your blade cuts through empty air.');return;}
    if(e===g.boss){if(!g.blade){g.hp=Math.max(0,g.hp-1);pushLog('The Ash King is shielded. Find the Star-forged Blade to wound him.');}else{e.hp-=2;pushLog('The Star-forged Blade tears through the Veil!');if(e.hp<=0){e.dead=true;g.gold+=100;g.ending='secret';setEnding('secret');pushLog('The Ash King is defeated. Vesperyn is free.');}}}
    else if(e.kind==='guard'&&!g.blade){g.hp=Math.max(0,g.hp-1);pushLog('Your worn sword cannot pierce the Ash Guard!');}
-   else{e.hp-=1;if(e.hp<=0){e.dead=true;g.gold+=5;pushLog(e.name+' defeated. +5 gold.');}else pushLog(e.name+' takes a hit! '+e.hp+' strength remains.');}
+   else{e.hp-=1;if(e.hp<=0){e.dead=true;g.gold+=e.sigil?35:5;if(e.sigil){g.sigils[e.sigil]=true;pushLog(e.name+' defeated! You claim the '+e.sigil.toUpperCase()+' SEAL. +35 gold.');}else pushLog(e.name+' defeated. +5 gold.');}else pushLog(e.name+' takes a hit! '+e.hp+' strength remains.');}
   }
   if(type==='potion'){if(g.potions>0&&g.hp<6){g.potions--;g.hp=Math.min(6,g.hp+3);pushLog('You drink a potion and recover vitality.');}else pushLog(g.potions?'Your vitality is already full.':'No potions left.');}
   if(g.hp<=0){g.ending='fallen';setEnding('fallen');}
-  if(g.x>=62&&g.y<=7&&!g.boss.awake&&!g.boss.dead){g.boss.awake=true;pushLog('THE ASH KING APPEARS. Face the final enemy!');}
+  if(g.x>=62&&g.y<=7&&!g.boss.awake&&!g.boss.dead){if(Object.values(g.sigils).every(Boolean)){g.boss.awake=true;pushLog('THE THREE SEALS BREAK THE CITADEL WARD. THE ASH KING APPEARS!');}else{g.x=60;g.y=8;pushLog('The Citadel Ward rejects you. Three ancient seals are required.');}}
   sync();
  },[pushLog,sync]);
- useEffect(()=>{const g={...START,hp:6,gold:0,potions:1,blade:false,charm:false,mira:false,rowan:false,level:1,facing:{x:0,y:-1},enemies:ENEMIES.map(e=>({...e,dead:false})),chests:CHESTS.map((c,i)=>({...c,id:'chest'+i,opened:false})),boss:{x:65,y:5,hp:12,maxHp:12,awake:false,dead:false},ending:''};gameRef.current=g;sync();
+ useEffect(()=>{const g={...START,hp:6,gold:0,potions:1,sigils:{ember:false,frost:false,root:false},blade:false,charm:false,mira:false,rowan:false,level:1,facing:{x:0,y:-1},enemies:ENEMIES.map(e=>({...e,dead:false})),chests:CHESTS.map((c,i)=>({...c,id:'chest'+i,opened:false})),boss:{x:65,y:5,hp:12,maxHp:12,awake:false,dead:false},ending:''};gameRef.current=g;sync();
   const canvas=canvasRef.current,ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
   let raf=0,last=0,step=0;
   const draw=()=>{
@@ -181,7 +195,7 @@ export default function App(){
    for(let sy=0;sy<VIEW_H;sy++)for(let sx=0;sx<VIEW_W;sx++){const wx=ox+sx,wy=oy+sy,t=terrain(wx,wy);drawTile(ctx,sx,sy,t,wx,wy);drawDecor(ctx,sx,sy,t,wx,wy);}
    // Landmarks
    const label=(x,y,t)=>{const sx=x-ox,sy=y-oy;if(sx>=0&&sy>=0&&sx<VIEW_W&&sy<VIEW_H){ctx.fillStyle='#e6d6a5';ctx.font='bold 8px monospace';ctx.fillText(t,sx*TILE-5,sy*TILE-7);}};
-   label(9,33,'ELDER-GLEN');label(36,31,'WHISPERING GROVE');label(57,5,'ASHEN CITADEL');
+   label(9,33,'ELDER-GLEN');label(36,31,'WHISPERING GROVE');label(57,5,'ASHEN CITADEL');label(78,9,'ASHEN EXPANSE');label(76,57,'FROST MARCH');label(5,58,'ROOTWILD');label(27,58,'SUNKEN RUINS');
    const objective=objectiveFor(c),tx=objective.target.x-ox,ty=objective.target.y-oy;
    if(tx>=0&&ty>=0&&tx<VIEW_W&&ty<VIEW_H){ctx.strokeStyle='#f3e7a4';ctx.lineWidth=2;ctx.strokeRect(tx*TILE+3,ty*TILE+3,TILE-6,TILE-6);ctx.fillStyle='#fff1a8';ctx.font='bold 9px monospace';ctx.fillText('▼ GO HERE',tx*TILE-8,ty*TILE-5);}
    // shrine and well
@@ -189,7 +203,7 @@ export default function App(){
    c.chests.forEach(ch=>{if(ch.opened)return;const sx=ch.x-ox,sy=ch.y-oy;if(sx>=0&&sy>=0&&sx<VIEW_W&&sy<VIEW_H){ctx.fillStyle='#593b22';ctx.fillRect(sx*TILE+4,sy*TILE+9,16,12);ctx.fillStyle='#c49a4f';ctx.fillRect(sx*TILE+4,sy*TILE+8,16,4);ctx.fillRect(sx*TILE+11,sy*TILE+9,3,11);ctx.fillStyle='#f3d58b';ctx.fillRect(sx*TILE+11,sy*TILE+13,3,3);}});
    if(c.boss?.awake&&!c.boss.dead){const sx=c.boss.x-ox,sy=c.boss.y-oy;if(sx>=0&&sy>=0&&sx<VIEW_W&&sy<VIEW_H){sprite(ctx,sx*TILE+12,sy*TILE+15,'boss','#b85e4d',Math.floor(performance.now()/180));ctx.fillStyle='#270f10';ctx.fillRect(sx*TILE-1,sy*TILE-7,26,4);ctx.fillStyle='#d95e53';ctx.fillRect(sx*TILE,sy*TILE-6,24*(c.boss.hp/c.boss.maxHp),2);ctx.fillStyle='#ffe0b8';ctx.font='7px monospace';ctx.fillText('ASH KING',sx*TILE-3,sy*TILE-10);}}
    NPCS.forEach(n=>{const sx=n.x-ox,sy=n.y-oy;if(sx>=0&&sy>=0&&sx<VIEW_W&&sy<VIEW_H){sprite(ctx,sx*TILE+12,sy*TILE+15,'npc',n.color,Math.floor(performance.now()/260));ctx.fillStyle='#f0e8d2';ctx.font='7px monospace';ctx.fillText(n.name,sx*TILE-4,sy*TILE+2);}});
-   c.enemies.forEach(e=>{if(e.dead)return;const sx=e.x-ox,sy=e.y-oy;if(sx>=0&&sy>=0&&sx<VIEW_W&&sy<VIEW_H)sprite(ctx,sx*TILE+12,sy*TILE+15,e.kind,'#d9e7d8',Math.floor(performance.now()/180));});
+   c.enemies.forEach(e=>{if(e.dead)return;const sx=e.x-ox,sy=e.y-oy;if(sx>=0&&sy>=0&&sx<VIEW_W&&sy<VIEW_H){sprite(ctx,sx*TILE+12,sy*TILE+15,e.kind,'#d9e7d8',Math.floor(performance.now()/180));if(e.sigil){ctx.fillStyle='#ffe0ad';ctx.font='7px monospace';ctx.fillText(e.name,sx*TILE-8,sy*TILE-5);ctx.fillStyle='#260f12';ctx.fillRect(sx*TILE,sy*TILE-3,24,3);ctx.fillStyle='#d95e53';ctx.fillRect(sx*TILE,sy*TILE-2,24*(e.hp/9),2);}}});
    c.renderX??=c.x;c.renderY??=c.y;c.renderX+=(c.x-c.renderX)*0.34;c.renderY+=(c.y-c.renderY)*0.34;sprite(ctx,(c.renderX-ox)*TILE+12,(c.renderY-oy)*TILE+15,'hero','#d9e7d8',Math.floor(performance.now()/130));
    // vignette and location strip
    ctx.fillStyle='rgba(3,9,6,.78)';ctx.fillRect(0,0,canvas.width,18);
@@ -197,7 +211,7 @@ export default function App(){
   };
   const keydown=e=>{const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keysRef.current[k]=true;if(k==='e')action('interact');if(k===' ')action('attack');if(k==='q')action('potion');};
   const keyup=e=>{keysRef.current[e.key.toLowerCase()]=false;};
-  let lastMove=0,lastEnemy=0;const loop=t=>{const g=gameRef.current;if(!g)return;const dt=Math.min(.04,(t-(lastMove||t))/1000);if(!dialogRef.current&&!g.ending){const k=keysRef.current;let dx=(k.d||k.arrowright?1:0)-(k.a||k.arrowleft?1:0),dy=(k.s||k.arrowdown?1:0)-(k.w||k.arrowup?1:0);if(dx||dy){const len=Math.hypot(dx,dy);dx/=len;dy/=len;const speed=3.4*dt;const nx=g.x+dx*speed,ny=g.y+dy*speed;if(!blocked(Math.round(nx),Math.round(g.y)))g.x=nx;if(!blocked(Math.round(g.x),Math.round(ny)))g.y=ny;g.facing={x:dx,y:dy};}if(t-lastEnemy>260){lastEnemy=t;g.enemies.forEach(m=>{if(m.dead)return;const dist=Math.abs(m.x-g.x)+Math.abs(m.y-g.y);if(dist<1.35){if(!g.lastEnemyHit||t-g.lastEnemyHit>1050){g.hp=Math.max(0,g.hp-1);g.lastEnemyHit=t;pushLog(m.name+' strikes you!');}}else if(dist<8){const sx=Math.sign(g.x-m.x),sy=Math.sign(g.y-m.y),step=.24,nx=m.x+sx*step,ny=m.y+sy*step;if(!blocked(Math.round(nx),Math.round(m.y)))m.x=nx;if(!blocked(Math.round(m.x),Math.round(ny)))m.y=ny;}});if(g.x>=62&&g.y<=7&&!g.boss.awake&&!g.boss.dead){g.boss.awake=true;pushLog('THE ASH KING APPEARS. Face the final enemy!');}if(g.hp<=0){g.ending='fallen';setEnding('fallen');}sync();}}lastMove=t;};
+  let lastMove=0,lastEnemy=0;const loop=t=>{const g=gameRef.current;if(!g)return;const dt=Math.min(.04,(t-(lastMove||t))/1000);if(!dialogRef.current&&!g.ending){const k=keysRef.current;let dx=(k.d||k.arrowright?1:0)-(k.a||k.arrowleft?1:0),dy=(k.s||k.arrowdown?1:0)-(k.w||k.arrowup?1:0);if(dx||dy){const len=Math.hypot(dx,dy);dx/=len;dy/=len;const speed=3.4*dt;const nx=g.x+dx*speed,ny=g.y+dy*speed;if(!blocked(Math.round(nx),Math.round(g.y)))g.x=nx;if(!blocked(Math.round(g.x),Math.round(ny)))g.y=ny;g.facing={x:dx,y:dy};}if(t-lastEnemy>260){lastEnemy=t;g.enemies.forEach(m=>{if(m.dead)return;const dist=Math.abs(m.x-g.x)+Math.abs(m.y-g.y);if(dist<1.35){if(!g.lastEnemyHit||t-g.lastEnemyHit>1050){g.hp=Math.max(0,g.hp-1);g.lastEnemyHit=t;pushLog(m.name+' strikes you!');}}else if(dist<8){const sx=Math.sign(g.x-m.x),sy=Math.sign(g.y-m.y),step=.24,nx=m.x+sx*step,ny=m.y+sy*step;if(!blocked(Math.round(nx),Math.round(m.y)))m.x=nx;if(!blocked(Math.round(m.x),Math.round(ny)))m.y=ny;}});if(g.x>=62&&g.y<=7&&!g.boss.awake&&!g.boss.dead){if(Object.values(g.sigils).every(Boolean)){g.boss.awake=true;pushLog('THE THREE SEALS BREAK THE CITADEL WARD. THE ASH KING APPEARS!');}else{g.x=60;g.y=8;pushLog('The Citadel Ward rejects you. Three ancient seals are required.');}}if(g.hp<=0){g.ending='fallen';setEnding('fallen');}sync();}}lastMove=t;};
   const tick=t=>{loop(t);draw();};
   window.addEventListener('keydown',keydown);window.addEventListener('keyup',keyup);
   const onBlur=()=>{keysRef.current={};};window.addEventListener('blur',onBlur);
@@ -214,10 +228,10 @@ export default function App(){
     <div className="world-tip"><b>NEXT: {hud.targetName}</b> — {hud.quest}<br/><b>DIRECTION:</b> {hud.direction||'Follow the gold marker.'}<br/>WASD / arrows move smoothly · E talks, opens chests and uses landmarks · Space attacks · Q drinks a potion.</div>
    </section>
    <aside className="rpg-sidebar">
-    <section className="rpg-card"><div className="card-heading">ADVENTURER</div><h2>THE VEILWALKER</h2><div className="rpg-stat"><span>VITALITY</span><b className="hearts">{'♥'.repeat(hud.hp)}{'♡'.repeat(6-hud.hp)}</b></div><div className="rpg-stat"><span>GOLD</span><b>◈ {hud.gold}</b></div><div className="rpg-stat"><span>WEAPON</span><b>{hud.weapon}</b></div><div className="rpg-stat"><span>RELIC</span><b>{hud.charm?'MOONSTONE':'—'}</b></div><div className="rpg-stat"><span>POTIONS</span><b>✚ {hud.potions||0} · Q</b></div>{hud.bossAwake&&<div className="rpg-stat"><span>ASH KING</span><b>{hud.bossHp} / 12</b></div>}</section>
-    <section className="rpg-card journal"><div className="card-heading">✦ WHAT TO DO NEXT</div><h3>{hud.targetName}</h3><p>{hud.quest}</p><p className="direction-line">MAP DIRECTION: {hud.direction}</p><div className="quest-steps"><span className={hud.mira?'done':''}>01 · MIRA</span><span className={hud.rowan?'done':''}>02 · ROWAN</span><span className={hud.charm?'done':''}>03 · MOONSTONE</span><span className={hud.blade?'done':''}>04 · STAR BLADE</span></div></section>
+    <section className="rpg-card"><div className="card-heading">ADVENTURER</div><h2>THE VEILWALKER</h2><div className="rpg-stat"><span>VITALITY</span><b className="hearts">{'♥'.repeat(hud.hp)}{'♡'.repeat(6-hud.hp)}</b></div><div className="rpg-stat"><span>GOLD</span><b>◈ {hud.gold}</b></div><div className="rpg-stat"><span>WEAPON</span><b>{hud.weapon}</b></div><div className="rpg-stat"><span>RELIC</span><b>{hud.charm?'MOONSTONE':'—'}</b></div><div className="rpg-stat"><span>POTIONS</span><b>✚ {hud.potions||0} · Q</b></div><div className="rpg-stat"><span>ANCIENT SEALS</span><b>{Object.values(hud.sigils||{}).filter(Boolean).length} / 3</b></div>{hud.bossAwake&&<div className="rpg-stat"><span>ASH KING</span><b>{hud.bossHp} / 12</b></div>}</section>
+    <section className="rpg-card journal"><div className="card-heading">✦ WHAT TO DO NEXT</div><h3>{hud.targetName}</h3><p>{hud.quest}</p><p className="direction-line">MAP DIRECTION: {hud.direction}</p><div className="quest-steps"><span className={hud.mira?'done':''}>01 · MIRA</span><span className={hud.rowan?'done':''}>02 · ROWAN</span><span className={hud.charm?'done':''}>03 · MOONSTONE</span><span className={hud.blade?'done':''}>04 · STAR BLADE</span><span className={hud.sigils?.ember?'done':''}>05 · EMBER SEAL</span><span className={hud.sigils?.frost?'done':''}>06 · FROST SEAL</span><span className={hud.sigils?.root?'done':''}>07 · ROOT SEAL</span></div></section>
     <section className="rpg-card"><div className="card-heading">CHRONICLE</div>{log.map((s,i)=><p className="log-line" key={i}>{s}</p>)}</section>
-    <section className="rpg-card legend"><div className="card-heading">FIELD GUIDE</div><p>♟ You · <i>✦</i> Shrine</p><p>☠ Hostile · <i>▥</i> Citadel</p><p>Gold square = next destination. Gold chests contain supplies. Walk beside them and press E. Q drinks a potion. Face enemies and press Space to attack. Defeat the Ash King to finish the story.</p></section>
+    <section className="rpg-card legend"><div className="card-heading">FIELD GUIDE</div><p>♟ You · <i>✦</i> Shrine</p><p>☠ Hostile · <i>▥</i> Citadel</p><p>Gold square = next destination. Explore the Ashen Expanse, Frost March, Rootwild and Sunken Ruins. Defeat all three Wardens to break the Citadel Ward. Gold chests contain supplies. Q drinks a potion. Space attacks. The Ash King is only the final chapter.</p></section>
    </aside>
   </div>
   <footer className="rpg-footer">VESPERYN <b>✦</b> A KINGDOM OF SHADOWS, SECRETS & SECOND CHANCES</footer>
