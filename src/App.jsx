@@ -20,6 +20,7 @@ const ENEMIES=[
  {id:'bat2',x:47,y:35,hp:2,name:'Veil Moth',kind:'moth'}
 ];
 const key=(x,y)=>x+','+y;
+const CHESTS=[{x:24,y:34,item:'Health potion'},{x:35,y:18,item:'25 gold'},{x:50,y:31,item:'Moonstone shard'}];
 function objectiveFor(g){
  if(!g.mira)return {name:'Mira',target:{x:13,y:35},task:'Find Mira in the village. Walk beside her and press E.'};
  if(!g.rowan)return {name:'Old Rowan',target:{x:18,y:31},task:'Find Old Rowan, press E, then choose LISTEN TO THE TALE.'};
@@ -126,10 +127,10 @@ function drawTile(ctx,x,y,t,wx,wy){
 }
 export default function App(){
  const canvasRef=useRef(null),gameRef=useRef(null),keysRef=useRef({}),dialogRef=useRef(null);
- const [hud,setHud]=useState({hp:6,gold:0,weapon:'Worn sword',quest:'Find Mira in the village.',charm:false,blade:false,level:1,target:{x:13,y:35},targetName:'Mira',task:'Find Mira in the village.'});
+ const [hud,setHud]=useState({hp:6,gold:0,weapon:'Worn sword',quest:'Find Mira in the village.',charm:false,blade:false,level:1,potions:1,bossHp:12,bossAwake:false,target:{x:13,y:35},targetName:'Mira',task:'Find Mira in the village.'});
  const [dialog,setDialog]=useState(null),[ending,setEnding]=useState(''),[log,setLog]=useState(['You awaken on the old road. Find the keepers of Elder-glen.']);
  const pushLog=useCallback((s)=>setLog(v=>[s,...v].slice(0,4)),[]);
- const sync=useCallback(()=>{const g=gameRef.current;if(!g)return;const objective=objectiveFor(g);setHud({hp:g.hp,gold:g.gold,weapon:g.blade?'Star-forged Blade':'Worn sword',quest:objective.task,target:objective.target,targetName:objective.name,direction:directionText(g,objective.target),charm:g.charm,blade:g.blade,mira:g.mira,rowan:g.rowan,level:g.level});},[]);
+ const sync=useCallback(()=>{const g=gameRef.current;if(!g)return;const objective=objectiveFor(g);setHud({hp:g.hp,gold:g.gold,weapon:g.blade?'Star-forged Blade':'Worn sword',quest:objective.task,target:objective.target,targetName:objective.name,direction:directionText(g,objective.target),charm:g.charm,blade:g.blade,mira:g.mira,rowan:g.rowan,level:g.level,potions:g.potions,bossHp:g.boss?.hp??12,bossAwake:!!g.boss?.awake});},[]);
  const action=useCallback((type,dx=0,dy=0)=>{
   const g=gameRef.current;if(!g||g.ending||(dialogRef.current&&type!=='talk'))return;
   if(type==='move'){
@@ -160,10 +161,10 @@ export default function App(){
    else{e.hp-=1;if(e.hp<=0){e.dead=true;g.gold+=5;pushLog(e.name+' defeated. +5 gold.');}else{pushLog(e.name+' takes a hit! '+e.hp+' strength remains.');}}
   }
   if(g.hp<=0){g.ending='fallen';setEnding('fallen');}
-  if(g.x>=62&&g.y<=7){g.ending=g.blade?'secret':'fallen';setEnding(g.ending);pushLog(g.blade?'The Star-forged Blade breaks the Ash King’s curse.':'The Ash King claims the crown. Vesperyn falls.');}
+  if(g.x>=62&&g.y<=7&&!g.boss.awake&&!g.boss.dead){g.boss.awake=true;pushLog('THE ASH KING APPEARS. Face the final enemy!');}
   sync();
  },[pushLog,sync]);
- useEffect(()=>{const g={...START,hp:6,gold:0,blade:false,charm:false,mira:false,rowan:false,level:1,facing:{x:0,y:-1},enemies:ENEMIES.map(e=>({...e,dead:false})),ending:''};gameRef.current=g;sync();
+ useEffect(()=>{const g={...START,hp:6,gold:0,potions:1,blade:false,charm:false,mira:false,rowan:false,level:1,facing:{x:0,y:-1},enemies:ENEMIES.map(e=>({...e,dead:false})),chests:CHESTS.map((c,i)=>({...c,id:'chest'+i,opened:false})),boss:{x:65,y:5,hp:12,maxHp:12,awake:false,dead:false},ending:''};gameRef.current=g;sync();
   const canvas=canvasRef.current,ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
   let raf=0,last=0,step=0;
   const draw=()=>{
