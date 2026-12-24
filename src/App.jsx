@@ -47,30 +47,49 @@ function blocked(x,y){
  if(t==='citadel'&&(x===55||x===56)&&y>3&&y<17)return true;
  return false;
 }
-function sprite(ctx,x,y,kind,color='#d9e7d8'){
- ctx.save();ctx.translate(x,y);
- ctx.fillStyle='#07100c';ctx.fillRect(-7,7,14,3);
+function sprite(ctx,x,y,kind,color='#d9e7d8',frame=0){
+ ctx.save();ctx.translate(Math.round(x),Math.round(y));
+ const bob=frame%2?1:0;
+ ctx.fillStyle='#07100c';ctx.fillRect(-8,8,16,3);ctx.fillStyle='#16251b';ctx.fillRect(-6,9,12,1);
  if(kind==='hero'){
-  ctx.fillStyle='#263c2e';ctx.fillRect(-5,-8,10,14);
-  ctx.fillStyle='#d8b28b';ctx.fillRect(-4,-14,8,7);
-  ctx.fillStyle='#17251c';ctx.fillRect(-5,-16,10,3);
-  ctx.fillStyle='#a7d6b1';ctx.fillRect(-6,-7,12,3);
-  ctx.fillStyle='#c9d8cf';ctx.fillRect(-2,-12,2,2);
+  // boots and animated legs
+  ctx.fillStyle='#30271f';ctx.fillRect(-5,3+bob,4,5);ctx.fillRect(1,3+(1-bob),4,5);
+  ctx.fillStyle='#9a7651';ctx.fillRect(-6,6+bob,5,2);ctx.fillRect(1,6+(1-bob),5,2);
+  // emerald cloak, tunic, belt and shoulders
+  ctx.fillStyle='#173d2a';ctx.fillRect(-7,-7,14,12);ctx.fillRect(-9,-5,3,8);ctx.fillRect(6,-5,3,8);
+  ctx.fillStyle='#2d7650';ctx.fillRect(-5,-8,10,11);ctx.fillStyle='#69b77b';ctx.fillRect(-4,-7,2,8);
+  ctx.fillStyle='#c6a65f';ctx.fillRect(-5,1,10,2);ctx.fillRect(2,1,2,2);
+  // face, hair and hood
+  ctx.fillStyle='#d9a77e';ctx.fillRect(-4,-15,8,8);ctx.fillStyle='#583b2c';ctx.fillRect(-5,-17,10,4);ctx.fillRect(-5,-14,2,4);
+  ctx.fillStyle='#f0d5ad';ctx.fillRect(-2,-12,1,1);ctx.fillRect(3,-12,1,1);
+  ctx.fillStyle='#d8e8d6';ctx.fillRect(-7,-18,14,2);ctx.fillStyle='#a8d7a9';ctx.fillRect(-3,-19,6,2);
+  // sheathed blade
+  ctx.fillStyle='#aebfc0';ctx.fillRect(7,-3,2,10);ctx.fillStyle='#c69b50';ctx.fillRect(6,-4,4,2);
+ }else if(kind==='npc'){
+  ctx.fillStyle='#30261f';ctx.fillRect(-5,4,4,4);ctx.fillRect(1,4,4,4);
+  ctx.fillStyle='#6b4736';ctx.fillRect(-7,-8,14,13);ctx.fillStyle=color;ctx.fillRect(-6,-8,12,10);
+  ctx.fillStyle='#d8ad88';ctx.fillRect(-4,-16,8,8);ctx.fillStyle='#493327';ctx.fillRect(-5,-18,10,4);
+  ctx.fillStyle='#f0d9b5';ctx.fillRect(-2,-13,1,1);ctx.fillRect(3,-13,1,1);
+  ctx.fillStyle='#d6bd76';ctx.fillRect(-6,1,12,2);
+  if(color==='#a8e8d4'){ctx.fillStyle='#b8fff0';ctx.fillRect(-8,-12,2,2);ctx.fillRect(7,-15,2,2);}
+  if(color==='#d7a18b'){ctx.fillStyle='#c5cdd0';ctx.fillRect(-8,-10,3,12);ctx.fillStyle='#d8c18b';ctx.fillRect(6,-4,3,8);}
  }else if(kind==='slime'){
-  ctx.fillStyle='#79b86f';ctx.fillRect(-7,-5,14,10);ctx.fillRect(-4,-9,8,4);
-  ctx.fillStyle='#14251a';ctx.fillRect(-4,-2,2,2);ctx.fillRect(3,-2,2,2);
+  ctx.fillStyle='#3e7e4d';ctx.fillRect(-8,-4,16,11);ctx.fillStyle='#79c77c';ctx.fillRect(-6,-7,12,10);ctx.fillRect(-3,-10,7,4);
+  ctx.fillStyle='#d7efb4';ctx.fillRect(-4,-4,2,2);ctx.fillRect(3,-4,2,2);ctx.fillStyle='#243c2a';ctx.fillRect(-3,-1,2,2);ctx.fillRect(4,-1,2,2);
  }else if(kind==='wolf'){
-  ctx.fillStyle='#7b8271';ctx.fillRect(-8,-5,16,9);ctx.fillRect(-5,-9,10,5);ctx.fillRect(3,-11,4,5);
-  ctx.fillStyle='#e5a17b';ctx.fillRect(4,-7,2,2);
+  ctx.fillStyle='#454c49';ctx.fillRect(-9,-3,17,8);ctx.fillRect(-6,-8,11,7);ctx.fillRect(-5,-13,4,7);ctx.fillRect(2,-13,4,7);ctx.fillRect(7,-2,5,3);
+  ctx.fillStyle='#9ba394';ctx.fillRect(-6,-7,9,4);ctx.fillStyle='#f3b16d';ctx.fillRect(3,-6,2,2);ctx.fillRect(8,-2,2,2);
  }else if(kind==='shade'){
-  ctx.fillStyle='#625b8e';ctx.fillRect(-7,-8,14,15);ctx.fillRect(-4,-12,8,5);
-  ctx.fillStyle='#c9b6ef';ctx.fillRect(-4,-4,2,2);ctx.fillRect(3,-4,2,2);
+  ctx.fillStyle='#332d59';ctx.fillRect(-8,-5,16,13);ctx.fillRect(-6,-11,12,8);ctx.fillRect(-9,1,4,5);ctx.fillRect(5,1,4,5);
+  ctx.fillStyle='#7168a9';ctx.fillRect(-5,-9,10,11);ctx.fillStyle='#c9e6ff';ctx.fillRect(-4,-5,3,2);ctx.fillRect(3,-5,3,2);ctx.fillStyle='#a99bea';ctx.fillRect(-2,3,4,2);
  }else if(kind==='guard'){
-  ctx.fillStyle='#75483f';ctx.fillRect(-7,-9,14,17);ctx.fillStyle='#b8a49a';ctx.fillRect(-6,-14,12,7);
-  ctx.fillStyle='#d75e50';ctx.fillRect(-4,-11,8,2);
+  ctx.fillStyle='#56332d';ctx.fillRect(-8,-7,16,15);ctx.fillStyle='#9b5144';ctx.fillRect(-7,-8,14,11);
+  ctx.fillStyle='#aeb8b1';ctx.fillRect(-7,-15,14,8);ctx.fillStyle='#d2d9cf';ctx.fillRect(-5,-17,10,3);
+  ctx.fillStyle='#521e20';ctx.fillRect(-4,-12,8,3);ctx.fillStyle='#f2a15e';ctx.fillRect(-3,-11,6,1);
+  ctx.fillStyle='#c4a05e';ctx.fillRect(-8,-4,16,2);ctx.fillStyle='#9ea9a5';ctx.fillRect(8,-3,2,12);
  }else{
-  ctx.fillStyle=color;ctx.fillRect(-5,-12,10,18);ctx.fillStyle='#e9c49c';ctx.fillRect(-4,-17,8,7);
-  ctx.fillStyle='#27392e';ctx.fillRect(-5,-19,10,3);
+  ctx.fillStyle=color;ctx.fillRect(-6,-11,12,17);ctx.fillStyle='#e9c49c';ctx.fillRect(-4,-17,8,7);
+  ctx.fillStyle='#27392e';ctx.fillRect(-6,-20,12,4);ctx.fillStyle='#d6e4d5';ctx.fillRect(-2,-13,2,2);
  }
  ctx.restore();
 }
@@ -130,7 +149,7 @@ export default function App(){
   let raf=0,last=0,step=0;
   const draw=()=>{
    const c=gameRef.current;if(!c)return;
-   const ox=Math.max(0,Math.min(MAP_W-VIEW_W,c.x-Math.floor(VIEW_W/2))),oy=Math.max(0,Math.min(MAP_H-VIEW_H,c.y-Math.floor(VIEW_H/2)));
+   const ox=Math.max(0,Math.min(MAP_W-VIEW_W,Math.round(c.x)-Math.floor(VIEW_W/2))),oy=Math.max(0,Math.min(MAP_H-VIEW_H,Math.round(c.y)-Math.floor(VIEW_H/2)));
    ctx.clearRect(0,0,canvas.width,canvas.height);
    for(let sy=0;sy<VIEW_H;sy++)for(let sx=0;sx<VIEW_W;sx++){const wx=ox+sx,wy=oy+sy;drawTile(ctx,sx,sy,terrain(wx,wy),wx,wy);}
    // Landmarks
@@ -140,9 +159,9 @@ export default function App(){
    if(tx>=0&&ty>=0&&tx<VIEW_W&&ty<VIEW_H){ctx.strokeStyle='#f3e7a4';ctx.lineWidth=2;ctx.strokeRect(tx*TILE+3,ty*TILE+3,TILE-6,TILE-6);ctx.fillStyle='#fff1a8';ctx.font='bold 9px monospace';ctx.fillText('▼ GO HERE',tx*TILE-8,ty*TILE-5);}
    // shrine and well
    for(const [x,y,sym] of [[40,38,'✦'],[13,38,'◉']]){const sx=x-ox,sy=y-oy;if(sx>=0&&sy>=0&&sx<VIEW_W&&sy<VIEW_H){ctx.fillStyle='#d7d6a1';ctx.font='18px monospace';ctx.fillText(sym,sx*TILE+4,sy*TILE+18);}}
-   NPCS.forEach(n=>{const sx=n.x-ox,sy=n.y-oy;if(sx>=0&&sy>=0&&sx<VIEW_W&&sy<VIEW_H){sprite(ctx,sx*TILE+12,sy*TILE+15,'npc',n.color);ctx.fillStyle='#f0e8d2';ctx.font='7px monospace';ctx.fillText(n.name,sx*TILE-4,sy*TILE+2);}});
-   c.enemies.forEach(e=>{if(e.dead)return;const sx=e.x-ox,sy=e.y-oy;if(sx>=0&&sy>=0&&sx<VIEW_W&&sy<VIEW_H)sprite(ctx,sx*TILE+12,sy*TILE+15,e.kind);});
-   sprite(ctx,(c.x-ox)*TILE+12,(c.y-oy)*TILE+15,'hero');
+   NPCS.forEach(n=>{const sx=n.x-ox,sy=n.y-oy;if(sx>=0&&sy>=0&&sx<VIEW_W&&sy<VIEW_H){sprite(ctx,sx*TILE+12,sy*TILE+15,'npc',n.color,Math.floor(performance.now()/260));ctx.fillStyle='#f0e8d2';ctx.font='7px monospace';ctx.fillText(n.name,sx*TILE-4,sy*TILE+2);}});
+   c.enemies.forEach(e=>{if(e.dead)return;const sx=e.x-ox,sy=e.y-oy;if(sx>=0&&sy>=0&&sx<VIEW_W&&sy<VIEW_H)sprite(ctx,sx*TILE+12,sy*TILE+15,e.kind,'#d9e7d8',Math.floor(performance.now()/180));});
+   c.renderX??=c.x;c.renderY??=c.y;c.renderX+=(c.x-c.renderX)*0.34;c.renderY+=(c.y-c.renderY)*0.34;sprite(ctx,(c.renderX-ox)*TILE+12,(c.renderY-oy)*TILE+15,'hero','#d9e7d8',Math.floor(performance.now()/130));
    // vignette and location strip
    ctx.fillStyle='rgba(3,9,6,.78)';ctx.fillRect(0,0,canvas.width,18);
    ctx.fillStyle='#d9e8dc';ctx.font='bold 9px monospace';ctx.fillText(terrain(c.x,c.y).toUpperCase()+'  •  '+String(c.x).padStart(2,'0')+':'+String(c.y).padStart(2,'0'),8,12);
@@ -150,7 +169,7 @@ export default function App(){
   };
   const keydown=e=>{const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keysRef.current[k]=true;if(k==='e')action('interact');if(k===' ')action('attack');};
   const keyup=e=>{keysRef.current[e.key.toLowerCase()]=false;};
-  let lastMove=0;const loop=t=>{if(t-lastMove>125&&!dialog&&!ending){const k=keysRef.current;let d=null;if(k.w||k.arrowup)d=[0,-1];else if(k.s||k.arrowdown)d=[0,1];else if(k.a||k.arrowleft)d=[-1,0];else if(k.d||k.arrowright)d=[1,0];if(d){action('move',...d);lastMove=t;}}};
+  let lastMove=0;const loop=t=>{if(t-lastMove>82&&!dialogRef.current&&!gameRef.current?.ending){const k=keysRef.current;let d=null;if(k.w||k.arrowup)d=[0,-1];else if(k.s||k.arrowdown)d=[0,1];else if(k.a||k.arrowleft)d=[-1,0];else if(k.d||k.arrowright)d=[1,0];if(d){action('move',...d);lastMove=t;}}};
   const tick=t=>{loop(t);draw();};
   window.addEventListener('keydown',keydown);window.addEventListener('keyup',keyup);
   const onBlur=()=>{keysRef.current={};};window.addEventListener('blur',onBlur);
