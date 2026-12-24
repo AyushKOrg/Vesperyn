@@ -15,3 +15,44 @@
 .quest-steps span{font-weight:700}
 .log-line:first-of-type{color:#d6e8d8;border-left-color:#a7d7a5}
 @media(max-width:700px){.canvas-frame canvas{min-height:0}.world-panel{padding:9px}.rpg-shell{padding:10px 8px}.game-controls{gap:8px}.key-guide{grid-template-columns:1fr 1fr}}
+
+
+/* First-class Cards and Chronicles destinations */
+.archive-launchers{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:0 0 18px}
+.archive-launcher{min-height:104px;display:flex;align-items:center;gap:16px;text-align:left;padding:18px 20px;border:1px solid #8aa77b;border-radius:8px;color:#edf7ee;cursor:pointer;box-shadow:0 8px 26px #0008,inset 0 1px #ffffff18;transition:transform .15s,border-color .15s,filter .15s}
+.archive-launcher:hover{transform:translateY(-2px);border-color:#d6e8b0;filter:brightness(1.13)}
+.cards-launcher{background:linear-gradient(115deg,#315b3d,#14291c 70%,#101c14)}
+.chronicles-launcher{background:linear-gradient(115deg,#3c3c62,#1b1b35 70%,#111321);border-color:#7778a5}
+.archive-icon{width:54px;height:54px;flex:none;display:grid;place-items:center;border:1px solid #d5e5bd88;border-radius:7px;background:#07120b66;font:32px Cinzel,serif;color:#e7edbd}
+.chronicles-launcher .archive-icon{color:#d8d5ff;border-color:#b3b0e288}
+.archive-copy{display:grid;gap:7px}.archive-copy b{font:800 20px Cinzel,serif;letter-spacing:3px}.archive-copy small{font-size:9px;letter-spacing:1.2px;color:#c7d9c9}
+.archive-open{margin-left:auto;font-size:9px;letter-spacing:1px;font-weight:800;color:#e7edbd;white-space:nowrap}
+.archive-overlay{z-index:30;overflow:auto;align-items:start;padding:5vh 18px}
+.archive-dialog{width:min(920px,100%);max-height:90vh;overflow:auto;padding:25px;background:linear-gradient(145deg,#172b1d,#080f0b 78%);border:1px solid #829d75;border-radius:10px;box-shadow:0 28px 100px #000d}
+.archive-dialog-head{display:flex;justify-content:space-between;gap:20px;padding-bottom:18px;border-bottom:1px solid #456149;margin-bottom:18px}
+.archive-dialog-head h2{font:800 26px Cinzel,serif;letter-spacing:3px;margin:7px 0;color:#eef4e9}
+.archive-dialog-head p{font-size:12px;color:#b8cbb9;margin:0}
+.archive-close{width:38px;height:38px;flex:none;border:1px solid #58715c;background:#0b160e;color:#e5f0e5;border-radius:5px;font-size:17px;cursor:pointer}
+.collection-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.collection-card{min-height:190px;padding:15px;border:1px solid #3e5542;border-radius:7px;background:linear-gradient(150deg,#1a2b1e,#0a140d);display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+.collection-card.discovered,.hero-card{border-color:#89a878;background:linear-gradient(145deg,#28452e,#101d13)}
+.collection-symbol{height:48px;width:48px;display:grid;place-items:center;border:1px solid #5d7a60;border-radius:6px;background:#07120c;color:#d4e9bb;font:28px Cinzel,serif}
+.collection-card b{font:700 13px Cinzel,serif;color:#edf4e9}
+.collection-card small{font-size:8px;letter-spacing:1.2px;color:#9fbea4}
+.collection-card p{font-size:10px;line-height:1.55;color:#bdcdbf;margin:0;flex:1}
+.collection-card em{font-style:normal;font-size:8px;letter-spacing:1px;color:#b9d9a7;font-weight:800}
+.creature-card{background:linear-gradient(145deg,#202b25,#0b120e)}
+.chronicle-content{max-width:760px;margin:auto}
+.chronicle-current{padding:20px;border:1px solid #7778a5;border-radius:7px;background:linear-gradient(120deg,#28284a,#111322)}
+.chronicle-current span,.chronicle-lore b{font-size:9px;letter-spacing:2px;color:#c4c2f2;font-weight:800}
+.chronicle-current h3{font:700 19px Cinzel,serif;color:#f0efff;margin:8px 0}
+.chronicle-current p,.chronicle-lore p{font-size:12px;line-height:1.7;color:#d0cfe2;margin:0}
+.chronicle-section-title{font:700 14px Cinzel,serif;color:#e8e6fa;letter-spacing:2px;margin:22px 0 12px}
+.chronicle-timeline{border-left:2px solid #66658d;margin-left:8px;padding-left:18px}
+.chronicle-entry{position:relative;padding:0 0 14px}
+.chronicle-dot{position:absolute;left:-25px;top:0;color:#d3d0ff;background:#15152a;width:13px;height:13px;text-align:center;line-height:13px}
+.chronicle-entry p{margin:0;color:#d0d2df;font-size:12px;line-height:1.65}
+.chronicle-lore{padding:16px;margin-top:14px;border:1px solid #56577e;background:#17172a;border-radius:6px}
+.chronicle-lore b{color:#d0cafa}.chronicle-lore p{margin-top:8px}
+@media(max-width:720px){.archive-launchers{grid-template-columns:1fr;gap:9px}.archive-launcher{min-height:86px;padding:13px}.archive-copy b{font-size:17px}.archive-open{font-size:8px}.collection-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.archive-dialog{padding:17px}.archive-dialog-head h2{font-size:21px}}
+@media(max-width:380px){.archive-open{display:none}.collection-grid{grid-template-columns:1fr}}
