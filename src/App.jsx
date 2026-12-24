@@ -139,15 +139,15 @@ export default function App(){
    const nx=g.x+dx,ny=g.y+dy;
    if(!blocked(nx,ny)){g.x=nx;g.y=ny;g.facing={x:dx,y:dy};
     // Nearby enemies hunt the player and strike when they reach them.
-    g.enemyStep=(g.enemyStep||0)+1;if(g.enemyStep%4===0)g.enemies.forEach(m=>{if(m.dead)return;const dist=Math.abs(m.x-g.x)+Math.abs(m.y-g.y);if(dist<=1){if(!g.lastEnemyHit||Date.now()-g.lastEnemyHit>850){g.hp=Math.max(0,g.hp-1);g.lastEnemyHit=Date.now();pushLog(m.name+' strikes you!');}}else if(dist<=7){const sx=Math.sign(g.x-m.x),sy=Math.sign(g.y-m.y);const candidates=Math.abs(g.x-m.x)>=Math.abs(g.y-m.y)?[[sx,0],[0,sy]]:[[0,sy],[sx,0]];for(const [ex,ey] of candidates){if((ex||ey)&&!blocked(m.x+ex,m.y+ey)&&!g.enemies.some(o=>o!==m&&!o.dead&&o.x===m.x+ex&&o.y===m.y+ey)){m.x+=ex;m.y+=ey;break;}}}});
+    g.enemyStep=(g.enemyStep||0)+1;if(g.enemyStep%4===0)[...g.enemies.filter(m=>!m.dead),...(g.boss?.awake&&!g.boss.dead?[g.boss]:[])].forEach(m=>{if(m.dead)return;const dist=Math.abs(m.x-g.x)+Math.abs(m.y-g.y);if(dist<=1){if(!g.lastEnemyHit||Date.now()-g.lastEnemyHit>850){g.hp=Math.max(0,g.hp-1);g.lastEnemyHit=Date.now();pushLog(m.name+' strikes you!');}}else if(dist<=7){const sx=Math.sign(g.x-m.x),sy=Math.sign(g.y-m.y);const candidates=Math.abs(g.x-m.x)>=Math.abs(g.y-m.y)?[[sx,0],[0,sy]]:[[0,sy],[sx,0]];for(const [ex,ey] of candidates){if((ex||ey)&&!blocked(m.x+ex,m.y+ey)&&!g.enemies.some(o=>o!==m&&!o.dead&&o.x===m.x+ex&&o.y===m.y+ey)){m.x+=ex;m.y+=ey;break;}}}});
    }
   }
   if(type==='interact'){
    const near=NPCS.find(n=>Math.abs(n.x-g.x)+Math.abs(n.y-g.y)<=1);
    if(near){dialogRef.current=near;setDialog(near);return;}
    const chest=g.chests.find(c=>!c.opened&&Math.abs(c.x-g.x)+Math.abs(c.y-g.y)<1.5);if(chest){chest.opened=true;if(chest.item==='Health potion')g.potions++;else if(chest.item==='25 gold')g.gold+=25;else g.gold+=10;pushLog('Chest opened: '+chest.item+'!');sync();return;}
-   if(g.x===13&&g.y===38&&!g.charm){if(g.mira&&g.rowan){g.charm=true;pushLog('You uncover the Moonstone Charm beneath the well. The secret quest begins!');}else pushLog('The well is sealed. Hear the stories of both keepers first.');}
-   else if(g.x===40&&g.y===38){if(g.charm&&g.mira&&g.rowan&&!g.blade){g.blade=true;g.level=2;pushLog('The Whispering Shrine grants the STAR-FORGED BLADE!');}else pushLog('The shrine is dormant. The two keepers and the Moonstone are required.');}
+   if(Math.abs(g.x-13)+Math.abs(g.y-38)<1.35&&!g.charm){if(g.mira&&g.rowan){g.charm=true;pushLog('You uncover the Moonstone Charm beneath the well. The secret quest begins!');}else pushLog('The well is sealed. Hear the stories of both keepers first.');}
+   else if(Math.abs(g.x-40)+Math.abs(g.y-38)<1.35){if(g.charm&&g.mira&&g.rowan&&!g.blade){g.blade=true;g.level=2;pushLog('The Whispering Shrine grants the STAR-FORGED BLADE!');}else pushLog('The shrine is dormant. The two keepers and the Moonstone are required.');}
    else pushLog('Nothing here answers your call.');
   }
   if(type==='talk'&&dialogRef.current){
