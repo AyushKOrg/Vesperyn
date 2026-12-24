@@ -16,6 +16,20 @@ const ENEMIES=[
  {id:'guard2',x:64,y:15,hp:4,name:'Ash Guard',kind:'guard'}
 ];
 const key=(x,y)=>x+','+y;
+function objectiveFor(g){
+ if(!g.mira)return {name:'Mira',target:{x:13,y:35},task:'Find Mira in the village. Walk beside her and press E.'};
+ if(!g.rowan)return {name:'Old Rowan',target:{x:18,y:31},task:'Find Old Rowan, press E, then choose LISTEN TO THE TALE.'};
+ if(!g.charm)return {name:'Old Well',target:{x:13,y:38},task:'Return to the village well (◉) and press E to uncover the Moonstone.'};
+ if(!g.blade)return {name:'Whispering Shrine',target:{x:40,y:38},task:'Travel east to the shrine (✦) and press E to claim the Star-forged Blade.'};
+ return {name:'Ashen Citadel',target:{x:64,y:5},task:'Travel to the Ashen Citadel. Reach its inner gate to face the Ash King.'};
+}
+function directionText(from,to){
+ const dx=to.x-from.x,dy=to.y-from.y;
+ const horizontal=dx>1?'east':dx< -1?'west':'';
+ const vertical=dy>1?'south':dy< -1?'north':'';
+ return (vertical&&horizontal?vertical+'-'+horizontal:vertical||horizontal||'here')+' · '+Math.abs(dx)+' horizontal, '+Math.abs(dy)+' vertical tiles';
+}
+
 function terrain(x,y){
  if(x<0||y<0||x>=MAP_W||y>=MAP_H)return 'void';
  if((x<8&&y<27)||(x>60&&y<27)||(x>8&&x<22&&y<9)||(x>46&&x<59&&y>37))return 'forest';
@@ -74,10 +88,10 @@ function drawTile(ctx,x,y,t,wx,wy){
 }
 export default function App(){
  const canvasRef=useRef(null),gameRef=useRef(null),keysRef=useRef({}),dialogRef=useRef(null);
- const [hud,setHud]=useState({hp:6,gold:0,weapon:'Worn sword',quest:'Find Mira in Elder-glen.',charm:false,blade:false,level:1});
+ const [hud,setHud]=useState({hp:6,gold:0,weapon:'Worn sword',quest:'Find Mira in the village.',charm:false,blade:false,level:1,target:{x:13,y:35},targetName:'Mira',task:'Find Mira in the village.'});
  const [dialog,setDialog]=useState(null),[ending,setEnding]=useState(''),[log,setLog]=useState(['You awaken on the old road. Find the keepers of Elder-glen.']);
  const pushLog=useCallback((s)=>setLog(v=>[s,...v].slice(0,4)),[]);
- const sync=useCallback(()=>{const g=gameRef.current;if(!g)return;setHud({hp:g.hp,gold:g.gold,weapon:g.blade?'Star-forged Blade':'Worn sword',quest:g.blade?'The secret is revealed. Enter the Ashen Citadel.':g.charm?'Carry the Moonstone to the Whispering Shrine.':g.mira&&g.rowan?'Search beneath the old village well.':g.mira?'Find Old Rowan in the village ruins.':'Speak to Mira in Elder-glen.',charm:g.charm,blade:g.blade,mira:g.mira,rowan:g.rowan,level:g.level});},[]);
+ const sync=useCallback(()=>{const g=gameRef.current;if(!g)return;const objective=objectiveFor(g);setHud({hp:g.hp,gold:g.gold,weapon:g.blade?'Star-forged Blade':'Worn sword',quest:objective.task,target:objective.target,targetName:objective.name,direction:directionText(g,objective.target),charm:g.charm,blade:g.blade,mira:g.mira,rowan:g.rowan,level:g.level});},[]);
  const action=useCallback((type,dx=0,dy=0)=>{
   const g=gameRef.current;if(!g||g.ending||(dialogRef.current&&type!=='talk'))return;
   if(type==='move'){
@@ -119,6 +133,8 @@ export default function App(){
    // Landmarks
    const label=(x,y,t)=>{const sx=x-ox,sy=y-oy;if(sx>=0&&sy>=0&&sx<VIEW_W&&sy<VIEW_H){ctx.fillStyle='#e6d6a5';ctx.font='bold 8px monospace';ctx.fillText(t,sx*TILE-5,sy*TILE-7);}};
    label(9,33,'ELDER-GLEN');label(36,31,'WHISPERING GROVE');label(57,5,'ASHEN CITADEL');
+   const objective=objectiveFor(c),tx=objective.target.x-ox,ty=objective.target.y-oy;
+   if(tx>=0&&ty>=0&&tx<VIEW_W&&ty<VIEW_H){ctx.strokeStyle='#f3e7a4';ctx.lineWidth=2;ctx.strokeRect(tx*TILE+3,ty*TILE+3,TILE-6,TILE-6);ctx.fillStyle='#fff1a8';ctx.font='bold 9px monospace';ctx.fillText('▼ GO HERE',tx*TILE-8,ty*TILE-5);}
    // shrine and well
    for(const [x,y,sym] of [[40,38,'✦'],[13,38,'◉']]){const sx=x-ox,sy=y-oy;if(sx>=0&&sy>=0&&sx<VIEW_W&&sy<VIEW_H){ctx.fillStyle='#d7d6a1';ctx.font='18px monospace';ctx.fillText(sym,sx*TILE+4,sy*TILE+18);}}
    NPCS.forEach(n=>{const sx=n.x-ox,sy=n.y-oy;if(sx>=0&&sy>=0&&sx<VIEW_W&&sy<VIEW_H){sprite(ctx,sx*TILE+12,sy*TILE+15,'npc',n.color);ctx.fillStyle='#f0e8d2';ctx.font='7px monospace';ctx.fillText(n.name,sx*TILE-4,sy*TILE+2);}});
@@ -141,17 +157,17 @@ export default function App(){
  const button=(label,type,dx=0,dy=0)=> <button className="game-button" onClick={()=>action(type,dx,dy)}>{label}</button>;
  return <main className="rpg-shell">
   <header className="rpg-header"><div className="rpg-crest">♜</div><div><div className="rpg-kicker">AN OPEN-WORLD PIXEL FANTASY RPG</div><h1>VESPERYN</h1><p>THE KINGDOM BEYOND THE VEIL</p></div><div className="chapter-mark">CHAPTER I <b>·</b> THE FALLING VEIL</div></header>
-  <section className="rpg-intro"><b>THE PROPHECY IS NOT KIND.</b><span>The Ash King is destined to win. Unless you uncover the secret that history tried to bury.</span></section>
+  <section className="rpg-intro"><b>YOUR MISSION</b><span>Follow the gold marker on the map. Walk beside a character and press E. In their dialogue, press LISTEN TO THE TALE. Complete the four journal steps to unlock the secret ending.</span></section>
   <div className="rpg-layout">
    <section className="world-panel"><div className="world-bar"><span>THE VEILED LANDS</span><span>PIXEL WORLD · EXPLORE FREELY</span></div><div className="canvas-frame"><canvas ref={canvasRef} width={VIEW_W*TILE} height={VIEW_H*TILE} aria-label="Vesperyn pixel-art game world"/></div>
     <div className="game-controls"><div className="dpad">{button('▲','move',0,-1)}<div>{button('◀','move',-1,0)}{button('▼','move',0,1)}{button('▶','move',1,0)}</div></div><div className="key-guide"><span><b>WASD / ARROWS</b> MOVE</span><span><b>E</b> INTERACT</span><span><b>SPACE</b> ATTACK</span></div><div className="action-row">{button('✦ INTERACT','interact')}{button('⚔ ATTACK','attack')}</div></div>
-    <div className="world-tip">Explore the whole map. The camera follows your hero. Forests and lakes block your path; roads connect the kingdom.</div>
+    <div className="world-tip"><b>NEXT: {hud.targetName}</b> — {hud.quest}<br/><b>DIRECTION:</b> {hud.direction||'Follow the gold marker.'}<br/>WASD / arrow keys move · E talks or uses landmarks · Space attacks. Stay on paths when possible.</div>
    </section>
    <aside className="rpg-sidebar">
     <section className="rpg-card"><div className="card-heading">ADVENTURER</div><h2>THE VEILWALKER</h2><div className="rpg-stat"><span>VITALITY</span><b className="hearts">{'♥'.repeat(hud.hp)}{'♡'.repeat(6-hud.hp)}</b></div><div className="rpg-stat"><span>GOLD</span><b>◈ {hud.gold}</b></div><div className="rpg-stat"><span>WEAPON</span><b>{hud.weapon}</b></div><div className="rpg-stat"><span>RELIC</span><b>{hud.charm?'MOONSTONE':'—'}</b></div></section>
-    <section className="rpg-card journal"><div className="card-heading">✦ JOURNAL / ACTIVE QUEST</div><h3>{hud.blade?'THE SECRET IS REVEALED':'THE SERPENT CROWN'}</h3><p>{hud.quest}</p><div className="quest-steps"><span className={hud.mira?'done':''}>01 · MIRA</span><span className={hud.rowan?'done':''}>02 · ROWAN</span><span className={hud.charm?'done':''}>03 · MOONSTONE</span><span className={hud.blade?'done':''}>04 · STAR BLADE</span></div></section>
+    <section className="rpg-card journal"><div className="card-heading">✦ WHAT TO DO NEXT</div><h3>{hud.targetName}</h3><p>{hud.quest}</p><p className="direction-line">MAP DIRECTION: {hud.direction}</p><div className="quest-steps"><span className={hud.mira?'done':''}>01 · MIRA</span><span className={hud.rowan?'done':''}>02 · ROWAN</span><span className={hud.charm?'done':''}>03 · MOONSTONE</span><span className={hud.blade?'done':''}>04 · STAR BLADE</span></div></section>
     <section className="rpg-card"><div className="card-heading">CHRONICLE</div>{log.map((s,i)=><p className="log-line" key={i}>{s}</p>)}</section>
-    <section className="rpg-card legend"><div className="card-heading">FIELD GUIDE</div><p>♟ You · <i>✦</i> Shrine</p><p>☠ Hostile · <i>▥</i> Citadel</p><p>Find both keepers to reveal the hidden quest.</p></section>
+    <section className="rpg-card legend"><div className="card-heading">FIELD GUIDE</div><p>♟ You · <i>✦</i> Shrine</p><p>☠ Hostile · <i>▥</i> Citadel</p><p>Gold square = your next destination. Walk right beside people or landmarks before pressing E. Talking is not complete until you press LISTEN TO THE TALE.</p></section>
    </aside>
   </div>
   <footer className="rpg-footer">VESPERYN <b>✦</b> A KINGDOM OF SHADOWS, SECRETS & SECOND CHANCES</footer>
