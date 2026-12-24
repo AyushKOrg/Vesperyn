@@ -155,11 +155,15 @@ export default function App(){
    dialogRef.current=null;setDialog(null);sync();
   }
   if(type==='attack'){
-   const e=g.enemies.find(m=>!m.dead&&Math.abs(m.x-g.x)+Math.abs(m.y-g.y)<=1);
-   if(!e){pushLog('Your swing cuts through empty air.');return;}
-   if(e.kind==='guard'&&!g.blade){g.hp=Math.max(0,g.hp-1);pushLog('Your worn sword cannot pierce the Ash Guard!');}
-   else{e.hp-=1;if(e.hp<=0){e.dead=true;g.gold+=5;pushLog(e.name+' defeated. +5 gold.');}else{pushLog(e.name+' takes a hit! '+e.hp+' strength remains.');}}
+   if(Date.now()-(g.lastAttack||0)<360)return;g.lastAttack=Date.now();g.attackUntil=Date.now()+180;
+   const targets=[...(g.boss?.awake&&!g.boss.dead?[g.boss]:[]),...g.enemies.filter(m=>!m.dead)];
+   const e=targets.find(m=>Math.abs(m.x-g.x)+Math.abs(m.y-g.y)<=1.65);
+   if(!e){pushLog('Your blade cuts through empty air.');return;}
+   if(e===g.boss){if(!g.blade){g.hp=Math.max(0,g.hp-1);pushLog('The Ash King is shielded. Find the Star-forged Blade to wound him.');}else{e.hp-=2;pushLog('The Star-forged Blade tears through the Veil!');if(e.hp<=0){e.dead=true;g.gold+=100;g.ending='secret';setEnding('secret');pushLog('The Ash King is defeated. Vesperyn is free.');}}}
+   else if(e.kind==='guard'&&!g.blade){g.hp=Math.max(0,g.hp-1);pushLog('Your worn sword cannot pierce the Ash Guard!');}
+   else{e.hp-=1;if(e.hp<=0){e.dead=true;g.gold+=5;pushLog(e.name+' defeated. +5 gold.');}else pushLog(e.name+' takes a hit! '+e.hp+' strength remains.');}
   }
+  if(type==='potion'){if(g.potions>0&&g.hp<6){g.potions--;g.hp=Math.min(6,g.hp+3);pushLog('You drink a potion and recover vitality.');}else pushLog(g.potions?'Your vitality is already full.':'No potions left.');}
   if(g.hp<=0){g.ending='fallen';setEnding('fallen');}
   if(g.x>=62&&g.y<=7&&!g.boss.awake&&!g.boss.dead){g.boss.awake=true;pushLog('THE ASH KING APPEARS. Face the final enemy!');}
   sync();
@@ -187,7 +191,7 @@ export default function App(){
    ctx.fillStyle='#d9e8dc';ctx.font='bold 9px monospace';ctx.fillText(terrain(c.x,c.y).toUpperCase()+'  •  '+String(c.x).padStart(2,'0')+':'+String(c.y).padStart(2,'0'),8,12);
    raf=requestAnimationFrame(draw);
   };
-  const keydown=e=>{const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keysRef.current[k]=true;if(k==='e')action('interact');if(k===' ')action('attack');};
+  const keydown=e=>{const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keysRef.current[k]=true;if(k==='e')action('interact');if(k===' ')action('attack');if(k==='q')action('potion');};
   const keyup=e=>{keysRef.current[e.key.toLowerCase()]=false;};
   let lastMove=0,lastEnemy=0;const loop=t=>{const g=gameRef.current;if(!g)return;const dt=Math.min(.04,(t-(lastMove||t))/1000);if(!dialogRef.current&&!g.ending){const k=keysRef.current;let dx=(k.d||k.arrowright?1:0)-(k.a||k.arrowleft?1:0),dy=(k.s||k.arrowdown?1:0)-(k.w||k.arrowup?1:0);if(dx||dy){const len=Math.hypot(dx,dy);dx/=len;dy/=len;const speed=3.4*dt;const nx=g.x+dx*speed,ny=g.y+dy*speed;if(!blocked(Math.round(nx),Math.round(g.y)))g.x=nx;if(!blocked(Math.round(g.x),Math.round(ny)))g.y=ny;g.facing={x:dx,y:dy};}if(t-lastEnemy>260){lastEnemy=t;g.enemies.forEach(m=>{if(m.dead)return;const dist=Math.abs(m.x-g.x)+Math.abs(m.y-g.y);if(dist<1.35){if(!g.lastEnemyHit||t-g.lastEnemyHit>1050){g.hp=Math.max(0,g.hp-1);g.lastEnemyHit=t;pushLog(m.name+' strikes you!');}}else if(dist<8){const sx=Math.sign(g.x-m.x),sy=Math.sign(g.y-m.y),step=.24,nx=m.x+sx*step,ny=m.y+sy*step;if(!blocked(Math.round(nx),Math.round(m.y)))m.x=nx;if(!blocked(Math.round(m.x),Math.round(ny)))m.y=ny;}});if(g.hp<=0){g.ending='fallen';setEnding('fallen');}sync();}}lastMove=t;};
   const tick=t=>{loop(t);draw();};
