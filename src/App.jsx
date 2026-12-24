@@ -73,29 +73,30 @@ function drawTile(ctx,x,y,t,wx,wy){
  if(t==='citadel'){ctx.fillStyle='#202b2b';ctx.fillRect(px+2,py+2,20,20);ctx.fillStyle='#707976';ctx.fillRect(px+5,py+5,14,14);ctx.fillStyle='#a9b0a9';ctx.fillRect(px+8,py+8,3,3);}
 }
 export default function App(){
- const canvasRef=useRef(null),gameRef=useRef(null),keysRef=useRef({});
+ const canvasRef=useRef(null),gameRef=useRef(null),keysRef=useRef({}),dialogRef=useRef(null);
  const [hud,setHud]=useState({hp:6,gold:0,weapon:'Worn sword',quest:'Find Mira in Elder-glen.',charm:false,blade:false,level:1});
  const [dialog,setDialog]=useState(null),[ending,setEnding]=useState(''),[log,setLog]=useState(['You awaken on the old road. Find the keepers of Elder-glen.']);
  const pushLog=useCallback((s)=>setLog(v=>[s,...v].slice(0,4)),[]);
  const sync=useCallback(()=>{const g=gameRef.current;if(!g)return;setHud({hp:g.hp,gold:g.gold,weapon:g.blade?'Star-forged Blade':'Worn sword',quest:g.blade?'The secret is revealed. Enter the Ashen Citadel.':g.charm?'Carry the Moonstone to the Whispering Shrine.':g.mira&&g.rowan?'Search beneath the old village well.':g.mira?'Find Old Rowan in the village ruins.':'Speak to Mira in Elder-glen.',charm:g.charm,blade:g.blade,level:g.level});},[]);
  const action=useCallback((type,dx=0,dy=0)=>{
-  const g=gameRef.current;if(!g||g.ending||dialog)return;
+  const g=gameRef.current;if(!g||g.ending||dialogRef.current)return;
   if(type==='move'){
    const nx=g.x+dx,ny=g.y+dy;
    if(!blocked(nx,ny)){g.x=nx;g.y=ny;g.facing={x:dx,y:dy};}
   }
   if(type==='interact'){
    const near=NPCS.find(n=>Math.abs(n.x-g.x)+Math.abs(n.y-g.y)<=1);
-   if(near){setDialog(near);return;}
+   if(near){dialogRef.current=near;setDialog(near);return;}
    if(g.x===13&&g.y===38&&!g.charm){if(g.mira&&g.rowan){g.charm=true;pushLog('You uncover the Moonstone Charm beneath the well. The secret quest begins!');}else pushLog('The well is sealed. Hear the stories of both keepers first.');}
    else if(g.x===40&&g.y===38){if(g.charm&&g.mira&&g.rowan&&!g.blade){g.blade=true;g.level=2;pushLog('The Whispering Shrine grants the STAR-FORGED BLADE!');}else pushLog('The shrine is dormant. The two keepers and the Moonstone are required.');}
    else pushLog('Nothing here answers your call.');
   }
-  if(type==='talk'&&dialog){
-   if(dialog.id==='mira')g.mira=true;
-   if(dialog.id==='rowan')g.rowan=true;
-   pushLog(dialog.id==='mira'?'Mira reveals the first half of the old vow.':'Rowan reveals the second half. The well can now be opened.');
-   setDialog(null);sync();
+  if(type==='talk'&&dialogRef.current){
+   const speaker=dialogRef.current;
+   if(speaker.id==='mira')g.mira=true;
+   if(speaker.id==='rowan')g.rowan=true;
+   pushLog(speaker.id==='mira'?'Mira reveals the first half of the old vow.':'Rowan reveals the second half. The well can now be opened.');
+   dialogRef.current=null;setDialog(null);sync();
   }
   if(type==='attack'){
    const e=g.enemies.find(m=>!m.dead&&Math.abs(m.x-g.x)+Math.abs(m.y-g.y)<=1);
@@ -106,7 +107,7 @@ export default function App(){
   if(g.hp<=0){g.ending='fallen';setEnding('fallen');}
   if(g.x>=62&&g.y<=7){g.ending=g.blade?'secret':'fallen';setEnding(g.ending);pushLog(g.blade?'The Star-forged Blade breaks the Ash King’s curse.':'The Ash King claims the crown. Vesperyn falls.');}
   sync();
- },[dialog,pushLog,sync]);
+ },[pushLog,sync]);
  useEffect(()=>{const g={...START,hp:6,gold:0,blade:false,charm:false,mira:false,rowan:false,level:1,facing:{x:0,y:-1},enemies:ENEMIES.map(e=>({...e,dead:false})),ending:''};gameRef.current=g;sync();
   const canvas=canvasRef.current,ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
   let raf=0,last=0,step=0;
@@ -154,7 +155,7 @@ export default function App(){
    </aside>
   </div>
   <footer className="rpg-footer">VESPERYN <b>✦</b> A KINGDOM OF SHADOWS, SECRETS & SECOND CHANCES</footer>
-  {dialog&&<div className="rpg-overlay"><section className="rpg-dialog"><div className="card-heading">{dialog.role}</div><h2>{dialog.name}</h2><p>{dialog.lines.join(' ')}</p><div className="dialog-actions"><button className="game-button" onClick={()=>action('talk')}>LISTEN TO THE TALE</button><button className="game-button secondary" onClick={()=>setDialog(null)}>LEAVE</button></div></section></div>}
+  {dialog&&<div className="rpg-overlay"><section className="rpg-dialog"><div className="card-heading">{dialog.role}</div><h2>{dialog.name}</h2><p>{dialog.lines.join(' ')}</p><div className="dialog-actions"><button className="game-button" onClick={()=>action('talk')}>LISTEN TO THE TALE</button><button className="game-button secondary" onClick={()=>{dialogRef.current=null;setDialog(null);}}>LEAVE</button></div></section></div>}
   {ending&&<div className="rpg-overlay"><section className="rpg-dialog ending-card"><div className="rpg-crest">♜</div><div className="rpg-kicker">THE CHRONICLES OF VESPERYN</div><h2>{ending==='secret'?'THE VEIL IS LIFTED':'THE ASH KING ASCENDS'}</h2><p>{ending==='secret'?'You found the keepers, uncovered the Moonstone, and claimed the Star-forged Blade. The Ash King falls. A hidden dawn breaks over Vesperyn.':'The Ash King claims the throne. The emerald banners fall. Vesperyn is swallowed by shadow. The prophecy is fulfilled.'}</p><button className="game-button" onClick={()=>window.location.reload()}>PLAY AGAIN</button></section></div>}
  </main>;
 }
