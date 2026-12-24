@@ -94,6 +94,8 @@ function sprite(ctx,x,y,kind,color='#d9e7d8',frame=0){
   ctx.fillStyle='#315b48';ctx.fillRect(-8,-5,16,11);ctx.fillStyle='#5f9b69';ctx.fillRect(-6,-8,12,9);ctx.fillStyle='#c6d68a';ctx.fillRect(-3,-6,2,2);ctx.fillRect(3,-6,2,2);ctx.fillStyle='#263c2d';ctx.fillRect(-10,3,3,3);ctx.fillRect(7,3,3,3);
  }else if(kind==='skeleton'){
   ctx.fillStyle='#565c59';ctx.fillRect(-6,-8,12,15);ctx.fillStyle='#d6d1b7';ctx.fillRect(-5,-16,10,8);ctx.fillRect(-7,-13,14,3);ctx.fillStyle='#262b2b';ctx.fillRect(-3,-13,2,2);ctx.fillRect(3,-13,2,2);ctx.fillRect(-5,1,10,2);ctx.fillStyle='#a7b0a9';ctx.fillRect(7,-5,2,14);
+ }else if(kind==='boss'){
+  ctx.fillStyle='#31191b';ctx.fillRect(-12,-10,24,19);ctx.fillStyle='#6d292b';ctx.fillRect(-10,-14,20,17);ctx.fillStyle='#a64b42';ctx.fillRect(-8,-17,16,6);ctx.fillStyle='#d8b16b';ctx.fillRect(-10,-20,4,8);ctx.fillRect(6,-20,4,8);ctx.fillStyle='#ffcf79';ctx.fillRect(-6,-11,4,3);ctx.fillRect(3,-11,4,3);ctx.fillStyle='#d0d2c1';ctx.fillRect(-4,3,8,5);ctx.fillStyle='#8d3d37';ctx.fillRect(-14,-4,4,10);ctx.fillRect(10,-4,4,10);
  }else if(kind==='guard'){
   ctx.fillStyle='#56332d';ctx.fillRect(-8,-7,16,15);ctx.fillStyle='#9b5144';ctx.fillRect(-7,-8,14,11);
   ctx.fillStyle='#aeb8b1';ctx.fillRect(-7,-15,14,8);ctx.fillStyle='#d2d9cf';ctx.fillRect(-5,-17,10,3);
@@ -143,6 +145,7 @@ export default function App(){
   if(type==='interact'){
    const near=NPCS.find(n=>Math.abs(n.x-g.x)+Math.abs(n.y-g.y)<=1);
    if(near){dialogRef.current=near;setDialog(near);return;}
+   const chest=g.chests.find(c=>!c.opened&&Math.abs(c.x-g.x)+Math.abs(c.y-g.y)<1.5);if(chest){chest.opened=true;if(chest.item==='Health potion')g.potions++;else if(chest.item==='25 gold')g.gold+=25;else g.gold+=10;pushLog('Chest opened: '+chest.item+'!');sync();return;}
    if(g.x===13&&g.y===38&&!g.charm){if(g.mira&&g.rowan){g.charm=true;pushLog('You uncover the Moonstone Charm beneath the well. The secret quest begins!');}else pushLog('The well is sealed. Hear the stories of both keepers first.');}
    else if(g.x===40&&g.y===38){if(g.charm&&g.mira&&g.rowan&&!g.blade){g.blade=true;g.level=2;pushLog('The Whispering Shrine grants the STAR-FORGED BLADE!');}else pushLog('The shrine is dormant. The two keepers and the Moonstone are required.');}
    else pushLog('Nothing here answers your call.');
@@ -183,6 +186,8 @@ export default function App(){
    if(tx>=0&&ty>=0&&tx<VIEW_W&&ty<VIEW_H){ctx.strokeStyle='#f3e7a4';ctx.lineWidth=2;ctx.strokeRect(tx*TILE+3,ty*TILE+3,TILE-6,TILE-6);ctx.fillStyle='#fff1a8';ctx.font='bold 9px monospace';ctx.fillText('▼ GO HERE',tx*TILE-8,ty*TILE-5);}
    // shrine and well
    for(const [x,y,sym] of [[40,38,'✦'],[13,38,'◉']]){const sx=x-ox,sy=y-oy;if(sx>=0&&sy>=0&&sx<VIEW_W&&sy<VIEW_H){ctx.fillStyle='#d7d6a1';ctx.font='18px monospace';ctx.fillText(sym,sx*TILE+4,sy*TILE+18);}}
+   c.chests.forEach(ch=>{if(ch.opened)return;const sx=ch.x-ox,sy=ch.y-oy;if(sx>=0&&sy>=0&&sx<VIEW_W&&sy<VIEW_H){ctx.fillStyle='#593b22';ctx.fillRect(sx*TILE+4,sy*TILE+9,16,12);ctx.fillStyle='#c49a4f';ctx.fillRect(sx*TILE+4,sy*TILE+8,16,4);ctx.fillRect(sx*TILE+11,sy*TILE+9,3,11);ctx.fillStyle='#f3d58b';ctx.fillRect(sx*TILE+11,sy*TILE+13,3,3);}});
+   if(c.boss?.awake&&!c.boss.dead){const sx=c.boss.x-ox,sy=c.boss.y-oy;if(sx>=0&&sy>=0&&sx<VIEW_W&&sy<VIEW_H){sprite(ctx,sx*TILE+12,sy*TILE+15,'boss','#b85e4d',Math.floor(performance.now()/180));ctx.fillStyle='#270f10';ctx.fillRect(sx*TILE-1,sy*TILE-7,26,4);ctx.fillStyle='#d95e53';ctx.fillRect(sx*TILE,sy*TILE-6,24*(c.boss.hp/c.boss.maxHp),2);ctx.fillStyle='#ffe0b8';ctx.font='7px monospace';ctx.fillText('ASH KING',sx*TILE-3,sy*TILE-10);}}
    NPCS.forEach(n=>{const sx=n.x-ox,sy=n.y-oy;if(sx>=0&&sy>=0&&sx<VIEW_W&&sy<VIEW_H){sprite(ctx,sx*TILE+12,sy*TILE+15,'npc',n.color,Math.floor(performance.now()/260));ctx.fillStyle='#f0e8d2';ctx.font='7px monospace';ctx.fillText(n.name,sx*TILE-4,sy*TILE+2);}});
    c.enemies.forEach(e=>{if(e.dead)return;const sx=e.x-ox,sy=e.y-oy;if(sx>=0&&sy>=0&&sx<VIEW_W&&sy<VIEW_H)sprite(ctx,sx*TILE+12,sy*TILE+15,e.kind,'#d9e7d8',Math.floor(performance.now()/180));});
    c.renderX??=c.x;c.renderY??=c.y;c.renderX+=(c.x-c.renderX)*0.34;c.renderY+=(c.y-c.renderY)*0.34;sprite(ctx,(c.renderX-ox)*TILE+12,(c.renderY-oy)*TILE+15,'hero','#d9e7d8',Math.floor(performance.now()/130));
