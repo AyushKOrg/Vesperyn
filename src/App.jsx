@@ -96,7 +96,10 @@ export default function App(){
   const g=gameRef.current;if(!g||g.ending||(dialogRef.current&&type!=='talk'))return;
   if(type==='move'){
    const nx=g.x+dx,ny=g.y+dy;
-   if(!blocked(nx,ny)){g.x=nx;g.y=ny;g.facing={x:dx,y:dy};\n    // Nearby enemies hunt the player and strike when they reach them.\n    g.enemies.forEach(m=>{if(m.dead)return;const dist=Math.abs(m.x-g.x)+Math.abs(m.y-g.y);if(dist<=1){g.hp=Math.max(0,g.hp-1);pushLog(m.name+' strikes you!');}else if(dist<=7){const sx=Math.sign(g.x-m.x),sy=Math.sign(g.y-m.y);const candidates=Math.abs(g.x-m.x)>=Math.abs(g.y-m.y)?[[sx,0],[0,sy]]:[[0,sy],[sx,0]];for(const [ex,ey] of candidates){if((ex||ey)&&!blocked(m.x+ex,m.y+ey)&&!g.enemies.some(o=>o!==m&&!o.dead&&o.x===m.x+ex&&o.y===m.y+ey)){m.x+=ex;m.y+=ey;break;}}}});\n   }
+   if(!blocked(nx,ny)){g.x=nx;g.y=ny;g.facing={x:dx,y:dy};
+    // Nearby enemies hunt the player and strike when they reach them.
+    g.enemies.forEach(m=>{if(m.dead)return;const dist=Math.abs(m.x-g.x)+Math.abs(m.y-g.y);if(dist<=1){g.hp=Math.max(0,g.hp-1);pushLog(m.name+' strikes you!');}else if(dist<=7){const sx=Math.sign(g.x-m.x),sy=Math.sign(g.y-m.y);const candidates=Math.abs(g.x-m.x)>=Math.abs(g.y-m.y)?[[sx,0],[0,sy]]:[[0,sy],[sx,0]];for(const [ex,ey] of candidates){if((ex||ey)&&!blocked(m.x+ex,m.y+ey)&&!g.enemies.some(o=>o!==m&&!o.dead&&o.x===m.x+ex&&o.y===m.y+ey)){m.x+=ex;m.y+=ey;break;}}}});
+   }
   }
   if(type==='interact'){
    const near=NPCS.find(n=>Math.abs(n.x-g.x)+Math.abs(n.y-g.y)<=1);
