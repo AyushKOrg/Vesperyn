@@ -1,43 +1,160 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 
-const W=24,H=17;
-const walls=new Set();
-for(let y=0;y<H;y++){walls.add(`0,${y}`);walls.add(`23,${y}`)}
-for(let x=0;x<W;x++){walls.add(`${x},0`);walls.add(`${x},16`)}
-// Forest edges, lake, old walls and the citadel approach.
-for(let y=2;y<8;y++){walls.add(`4,${y}`);walls.add(`5,${y}`)}
-for(let x=8;x<13;x++) walls.add(`${x},4`);
-for(let y=5;y<9;y++) walls.add(`12,${y}`);
-for(let x=17;x<21;x++) walls.add(`${x},11`);
-const npcs=[
- {id:'mira',x:6,y:10,name:'Mira',role:'Village keeper',icon:'♟',line:'The old kingdom is fading. Seek Rowan; he knows the truth behind the crown.'},
- {id:'rowan',x:9,y:7,name:'Old Rowan',role:'Keeper of stories',icon:'♜',line:'A moonstone charm opens the forgotten path. Bring it to the whispering shrine.'},
- {id:'wisp',x:15,y:6,name:'The Wisp',role:'Veil spirit',icon:'✧',line:'The shrine lies beyond the silver trees. The blade remembers its rightful bearer.'},
- {id:'scout',x:19,y:9,name:'Ash Scout',role:'Royal scout',icon:'⚔',line:'The Ash King waits in the citadel. No ordinary steel can harm him.'}
+const MAP_W=72, MAP_H=54, TILE=24, VIEW_W=25, VIEW_H=17;
+const START={x:9,y:39};
+const NPCS=[
+ {id:'mira',name:'Mira',role:'Village Keeper',x:13,y:35,color:'#e5b77e',lines:['The Ash King has taken the northern citadel.','The old vow says two keepers must reveal the hidden relic.']},
+ {id:'rowan',name:'Old Rowan',role:'Keeper of the First Oath',x:18,y:31,color:'#b8c5a2',lines:['I remember the Star-forged Blade.','Mira and I guard its secret. Search beneath the well after hearing both our stories.']},
+ {id:'wisp',name:'The Wisp',role:'Spirit of the Veil',x:38,y:34,color:'#a8e8d4',lines:['The shrine sleeps beneath the silver boughs.','Bring the moonstone, and the blade will choose you.']},
+ {id:'scout',name:'Captain Edrin',role:'Last Royal Scout',x:57,y:12,color:'#d7a18b',lines:['The Ash King cannot be stopped by common steel.','If you found the Star-forged Blade, the citadel gate will answer.']}
 ];
-const monsters=[{id:'shade',x:11,y:12,name:'Gloom wraith',hp:2},{id:'wolf',x:17,y:4,name:'Thorn wolf',hp:2},{id:'guard',x:20,y:6,name:'Ash guard',hp:3}];
-const key=(x,y)=>`${x},${y}`;
+const ENEMIES=[
+ {id:'slime1',x:27,y:27,hp:2,name:'Moss Slime',kind:'slime'},
+ {id:'wolf1',x:33,y:17,hp:3,name:'Thorn Wolf',kind:'wolf'},
+ {id:'shade1',x:43,y:28,hp:3,name:'Gloom Wraith',kind:'shade'},
+ {id:'guard1',x:60,y:9,hp:4,name:'Ash Guard',kind:'guard'},
+ {id:'guard2',x:64,y:15,hp:4,name:'Ash Guard',kind:'guard'}
+];
+const key=(x,y)=>x+','+y;
+function terrain(x,y){
+ if(x<0||y<0||x>=MAP_W||y>=MAP_H)return 'void';
+ if((x<8&&y<27)||(x>60&&y<27)||(x>8&&x<22&&y<9)||(x>46&&x<59&&y>37))return 'forest';
+ if(x>26&&x<35&&y>7&&y<15)return 'lake';
+ if(x>7&&x<23&&y>27&&y<42)return 'village';
+ if(x>53&&y<20)return 'citadel';
+ if(x>31&&x<47&&y>28&&y<42)return 'grove';
+ if((x>3&&x<68&&Math.abs(y-(40-Math.floor(x*.38)))<2)||(y>21&&y<24&&x>19&&x<56))return 'path';
+ return 'grass';
+}
+function blocked(x,y){
+ const t=terrain(x,y);
+ if(t==='void'||t==='lake')return true;
+ if(t==='forest'&&((x*7+y*11)%5!==0))return true;
+ if(t==='citadel'&&(x===55||x===56)&&y>3&&y<17)return true;
+ return false;
+}
+function sprite(ctx,x,y,kind,color='#d9e7d8'){
+ ctx.save();ctx.translate(x,y);
+ ctx.fillStyle='#07100c';ctx.fillRect(-7,7,14,3);
+ if(kind==='hero'){
+  ctx.fillStyle='#263c2e';ctx.fillRect(-5,-8,10,14);
+  ctx.fillStyle='#d8b28b';ctx.fillRect(-4,-14,8,7);
+  ctx.fillStyle='#17251c';ctx.fillRect(-5,-16,10,3);
+  ctx.fillStyle='#a7d6b1';ctx.fillRect(-6,-7,12,3);
+  ctx.fillStyle='#c9d8cf';ctx.fillRect(-2,-12,2,2);
+ }else if(kind==='slime'){
+  ctx.fillStyle='#79b86f';ctx.fillRect(-7,-5,14,10);ctx.fillRect(-4,-9,8,4);
+  ctx.fillStyle='#14251a';ctx.fillRect(-4,-2,2,2);ctx.fillRect(3,-2,2,2);
+ }else if(kind==='wolf'){
+  ctx.fillStyle='#7b8271';ctx.fillRect(-8,-5,16,9);ctx.fillRect(-5,-9,10,5);ctx.fillRect(3,-11,4,5);
+  ctx.fillStyle='#e5a17b';ctx.fillRect(4,-7,2,2);
+ }else if(kind==='shade'){
+  ctx.fillStyle='#625b8e';ctx.fillRect(-7,-8,14,15);ctx.fillRect(-4,-12,8,5);
+  ctx.fillStyle='#c9b6ef';ctx.fillRect(-4,-4,2,2);ctx.fillRect(3,-4,2,2);
+ }else if(kind==='guard'){
+  ctx.fillStyle='#75483f';ctx.fillRect(-7,-9,14,17);ctx.fillStyle='#b8a49a';ctx.fillRect(-6,-14,12,7);
+  ctx.fillStyle='#d75e50';ctx.fillRect(-4,-11,8,2);
+ }else{
+  ctx.fillStyle=color;ctx.fillRect(-5,-12,10,18);ctx.fillStyle='#e9c49c';ctx.fillRect(-4,-17,8,7);
+  ctx.fillStyle='#27392e';ctx.fillRect(-5,-19,10,3);
+ }
+ ctx.restore();
+}
+function drawTile(ctx,x,y,t,wx,wy){
+ const px=x*TILE,py=y*TILE,seed=(wx*17+wy*31)%7;
+ const palettes={grass:['#294b35','#31563b'],path:['#806f4b','#907d53'],forest:['#142f22','#1c3b29'],village:['#67543b','#786143'],grove:['#284b3d','#355d49'],citadel:['#343b3a','#414947'],lake:['#1b4d50','#236064'],void:['#08110d','#08110d']};
+ const p=palettes[t]||palettes.grass;ctx.fillStyle=p[seed%2];ctx.fillRect(px,py,TILE,TILE);
+ if(t==='grass'){ctx.fillStyle='#527348';ctx.fillRect(px+4+seed,py+7,2,4);ctx.fillRect(px+15,py+16-seed,2,3);}
+ if(t==='path'){ctx.fillStyle='#ad9568';ctx.fillRect(px+5,py+5,3,2);ctx.fillRect(px+16,py+15,4,2);}
+ if(t==='forest'){ctx.fillStyle='#0d2118';ctx.fillRect(px+3,py+3,18,17);ctx.fillStyle='#28563a';ctx.fillRect(px+6,py+1,12,13);ctx.fillStyle='#70543b';ctx.fillRect(px+10,py+16,5,8);}
+ if(t==='village'){ctx.fillStyle='#a18a60';ctx.fillRect(px+3,py+5,18,14);ctx.fillStyle='#593b32';ctx.fillRect(px+1,py+3,22,5);ctx.fillStyle='#d0b77c';ctx.fillRect(px+10,py+12,4,7);}
+ if(t==='grove'){ctx.fillStyle='#6f9a79';ctx.fillRect(px+4,py+4,3,3);ctx.fillRect(px+17,py+15,3,3);}
+ if(t==='lake'){ctx.fillStyle='#65a69a';ctx.fillRect(px+4,py+8,9,2);ctx.fillRect(px+14,py+17,6,2);}
+ if(t==='citadel'){ctx.fillStyle='#202b2b';ctx.fillRect(px+2,py+2,20,20);ctx.fillStyle='#707976';ctx.fillRect(px+5,py+5,14,14);ctx.fillStyle='#a9b0a9';ctx.fillRect(px+8,py+8,3,3);}
+}
 export default function App(){
- const [pos,setPos]=useState({x:3,y:13});
- const [hp,setHp]=useState(5),[gold,setGold]=useState(8),[weapon,setWeapon]=useState('Worn blade');
- const [charm,setCharm]=useState(false),[blade,setBlade]=useState(false);
- const [metMira,setMetMira]=useState(false),[metRowan,setMetRowan]=useState(false);
- const [defeated,setDefeated]=useState([]),[log,setLog]=useState(['You arrive in Vesperyn, where the veil grows thin.','Find the village keeper.']);
- const [dialog,setDialog]=useState(null),[ending,setEnding]=useState('');
- const [facing,setFacing]=useState({x:0,y:-1});
- const say=(s)=>setLog(v=>[s,...v].slice(0,5));
- const move=useCallback((dx,dy)=>{if(ending||dialog)return;setFacing({x:dx,y:dy});setPos(p=>{const nx=p.x+dx,ny=p.y+dy;if(nx<1||nx>22||ny<1||ny>15||walls.has(key(nx,ny)))return p;const enemy=monsters.find(m=>m.x===nx&&m.y===ny&&!defeated.includes(m.id));if(enemy){setHp(h=>Math.max(0,h-1));say(`${enemy.name} strikes you. Press Space to fight.`);return p;}if(nx===21&&ny===3){if(blade){setEnding('secret');say('The Star-forged Blade answers. The Ash King falls.');}else{setEnding('fallen');say('The Ash King rises. Vesperyn is lost to shadow.');}return p;}return {x:nx,y:ny};});},[ending,dialog,defeated,blade]);
- const interact=useCallback(()=>{if(ending)return;if(pos.x===6&&pos.y===11&&!charm){if(metMira&&metRowan){setCharm(true);say('The keepers’ clues lead you to a moonstone charm beneath the old well. The secret quest begins.');}else say('A hidden compartment is here. Speak with Mira and Old Rowan to learn what to seek.');return;}const near=npcs.find(n=>Math.abs(n.x-pos.x)+Math.abs(n.y-pos.y)<=1);if(near){setDialog(near);return;}if(pos.x===14&&pos.y===12){if(charm&&metMira&&metRowan&&!blade){setBlade(true);setWeapon('Star-forged Blade');say('SECRET QUEST COMPLETE: the shrine awakens. You claim the Star-forged Blade!');}else if(!charm||!metMira||!metRowan)say('The shrine is sealed. Learn the keepers’ secret and bring the moonstone charm.');else say('The shrine is quiet; its gift is already yours.');return;}say('Only wind answers.');},[ending,pos,charm,blade,metMira,metRowan]);
- const attack=()=>{if(ending)return;const e=monsters.find(m=>Math.abs(m.x-pos.x)+Math.abs(m.y-pos.y)<=1&&!defeated.includes(m.id));if(!e){say('Your blade cuts only mist.');return;}if(e.id==='guard'&&!blade){setHp(h=>Math.max(0,h-1));say('Your worn blade cannot pierce the Ash guard.');return;}setDefeated(v=>[...v,e.id]);setGold(g=>g+5);say(`${e.name} defeated. +5 gold.`);};
- useEffect(()=>{const fn=e=>{if(['ArrowUp','w','W'].includes(e.key)){e.preventDefault();move(0,-1)}else if(['ArrowDown','s','S'].includes(e.key)){e.preventDefault();move(0,1)}else if(['ArrowLeft','a','A'].includes(e.key)){e.preventDefault();move(-1,0)}else if(['ArrowRight','d','D'].includes(e.key)){e.preventDefault();move(1,0)}else if(e.key===' '){e.preventDefault();attack()}else if(e.key.toLowerCase()==='e')interact();};window.addEventListener('keydown',fn);return()=>window.removeEventListener('keydown',fn);});
- const tiles=useMemo(()=>Array.from({length:W*H},(_,i)=>{const x=i%W,y=Math.floor(i/W);let t='grass';if((x<4&&y<9)||(x>18&&y<8))t='forest';if(x>=8&&x<=11&&y>=2&&y<=3)t='water';if(x>=5&&x<=9&&y>=9&&y<=12)t='village';if(x>=18&&y>=2&&x<=22&&y<=5)t='citadel';if((x>=2&&x<=20&&Math.abs(y-(13-Math.round((x-2)*.35)))<1.1))t='path';if(walls.has(key(x,y)))t='tree';if(x===14&&y===12)t='shrine';return {x,y,t};}),[]);
- const quest=blade?'Secret quest complete — reach the citadel.':charm?'Carry the moonstone charm to the southern shrine.':metMira&&metRowan?'Find the moonstone charm beneath the old well.':metMira?'Find Old Rowan and uncover the hidden clue.':'Speak with Mira, then seek Old Rowan.';
- const playerCell=key(pos.x,pos.y);
- return <main className="shell"><header><div className="crest">♜</div><div><div className="eyebrow">AN OPEN-WORLD PIXEL RPG</div><h1>VESPERYN</h1><p className="tagline">THE KINGDOM BEYOND THE VEIL</p></div><div className="chapter">CHAPTER I <b>·</b> THE FALLING VEIL</div></header>
- <section className="intro"><span className="sigil">✦</span><div><b>The old crown stirs.</b><p>Beyond the emerald forests, an ancient power gathers in the Ashen Citadel. Your choices will decide the fate of the realm.</p></div></section>
- <div className="layout"><section className="game-panel"><div className="panel-top"><span>THE VEILED LANDS</span><span className="coords"> {String(pos.x).padStart(2,'0')} : {String(pos.y).padStart(2,'0')}</span></div><div className="world"><div className="world-grid">{tiles.map(t=><div key={key(t.x,t.y)} className={`tile ${t.t}`} title={t.t}>{t.t==='tree'?'♣':t.t==='water'?'≈':t.t==='shrine'?'✧':t.t==='citadel'?'▥':t.t==='village'?'·':''}</div>)}{npcs.map(n=><div key={n.id} className="sprite npc" style={{left:`${n.x/W*100}%`,top:`${n.y/H*100}%`}} title={n.name}>{n.icon}</div>)}{monsters.filter(m=>!defeated.includes(m.id)).map(m=><div key={m.id} className="sprite monster" style={{left:`${m.x/W*100}%`,top:`${m.y/H*100}%`}}>☠</div>)}<div className="sprite hero" style={{left:`${pos.x/W*100}%`,top:`${pos.y/H*100}%`}}>♟</div></div><div className="map-label village-label">ELDERGLEN</div><div className="map-label citadel-label">ASHEN CITADEL</div></div><div className="controls"><div className="dpad"><button onClick={()=>move(0,-1)}>▲</button><div><button onClick={()=>move(-1,0)}>◀</button><button onClick={()=>move(0,1)}>▼</button><button onClick={()=>move(1,0)}>▶</button></div></div><div className="control-hint"><b>MOVE</b><span>WASD / ARROWS</span><b>INTERACT</b><span>E</span><b>ATTACK</b><span>SPACE</span></div><div className="action-buttons"><button onClick={interact}>✧ INTERACT</button><button onClick={attack}>⚔ ATTACK</button></div></div></section>
- <aside className="sidebar"><section className="card"><div className="card-title">ADVENTURER</div><div className="hero-name">The Veilwalker</div><div className="stat"><span>VITALITY</span><b>{'♥'.repeat(hp)}{'♡'.repeat(5-hp)}</b></div><div className="stat"><span>GOLD</span><b>◈ {gold}</b></div><div className="stat"><span>WEAPON</span><b>{weapon}</b></div><div className="stat"><span>RELICS</span><b>{charm?1:0}/2</b></div></section><section className="card quest"><div className="card-title">✦ JOURNAL</div><b>{blade?'A KINGDOM RESTORED':'The Secret of the Serpent Crown'}</b><p>{quest}</p><div className="quest-line"><i style={{width:blade?'100%':charm?'55%':'18%'}}/></div><small>{blade?'SECRET PATH REVEALED':charm?'THE SHRINE AWAITS':'MAIN QUEST IN PROGRESS'}</small></section><section className="card"><div className="card-title">FIELD NOTES</div><div className="notes"><p><span>♟</span> Mira — village keeper</p><p><span>♜</span> Rowan — ancient lore</p><p><span>✧</span> Wisp — spirit of the veil</p><p><span>☠</span> Ash creatures — hostile</p></div></section><section className="card chronicle"><div className="card-title">CHRONICLE</div>{log.map((s,i)=><p key={i}>{s}</p>)}</section></aside></div>
- <footer><span>VESPERYN <b>✦</b> A TALE OF CROWNS, SHADOWS & SECRETS</span><span>DEMO BUILD · EXPLORE AT YOUR OWN PACE</span></footer>
- {dialog&&<div className="modal-backdrop"><div className="dialog"><div className="card-title">{dialog.role}</div><h2>{dialog.name}</h2><p>“{dialog.line}”</p><div className="dialog-actions"><button onClick={()=>{if(dialog.id==='mira'){setMetMira(true);say('Mira: Rowan remembers the old vow. Speak with him, then search beneath the village well.');}if(dialog.id==='rowan'){setMetRowan(true);say(charm?'Rowan: The charm is yours. Find the shrine in the southern grove.':'Rowan: The moonstone charm lies beneath the village well. The shrine will answer when you bring it.');}if(dialog.id==='wisp'&&charm)say('Wisp: Follow the southern path to the shrine.');if(dialog.id==='scout'&&!blade)say('Scout: You need the Star-forged Blade.');setDialog(null)}}>LISTEN</button><button className="quiet" onClick={()=>setDialog(null)}>CLOSE</button></div></div></div>}
- {ending&&<div className="modal-backdrop ending"><div className="dialog"><div className="crest big">♜</div><div className="eyebrow">THE CHRONICLES OF VESPERYN</div><h2>{ending==='secret'?'THE VEIL IS LIFTED':'THE ASH KING ASCENDS'}</h2><p>{ending==='secret'?'The Star-forged Blade sings. The serpent crown awakens, and the Ash King is cast beyond the veil. A new dawn rises over Vesperyn.':'The Ash King claims the throne. The emerald banners fall, and Vesperyn is swallowed by shadow. The prophecy is fulfilled.'}</p><button onClick={()=>location.reload()}>PLAY AGAIN</button></div></div>}</main>;
+ const canvasRef=useRef(null),gameRef=useRef(null),keysRef=useRef({});
+ const [hud,setHud]=useState({hp:6,gold:0,weapon:'Worn sword',quest:'Find Mira in Elder-glen.',charm:false,blade:false,level:1});
+ const [dialog,setDialog]=useState(null),[ending,setEnding]=useState(''),[log,setLog]=useState(['You awaken on the old road. Find the keepers of Elder-glen.']);
+ const pushLog=useCallback((s)=>setLog(v=>[s,...v].slice(0,4)),[]);
+ const sync=useCallback(()=>{const g=gameRef.current;if(!g)return;setHud({hp:g.hp,gold:g.gold,weapon:g.blade?'Star-forged Blade':'Worn sword',quest:g.blade?'The secret is revealed. Enter the Ashen Citadel.':g.charm?'Carry the Moonstone to the Whispering Shrine.':g.mira&&g.rowan?'Search beneath the old village well.':g.mira?'Find Old Rowan in the village ruins.':'Speak to Mira in Elder-glen.',charm:g.charm,blade:g.blade,level:g.level});},[]);
+ const action=useCallback((type,dx=0,dy=0)=>{
+  const g=gameRef.current;if(!g||g.ending||dialog)return;
+  if(type==='move'){
+   const nx=g.x+dx,ny=g.y+dy;
+   if(!blocked(nx,ny)){g.x=nx;g.y=ny;g.facing={x:dx,y:dy};}
+  }
+  if(type==='interact'){
+   const near=NPCS.find(n=>Math.abs(n.x-g.x)+Math.abs(n.y-g.y)<=1);
+   if(near){setDialog(near);return;}
+   if(g.x===13&&g.y===38&&!g.charm){if(g.mira&&g.rowan){g.charm=true;pushLog('You uncover the Moonstone Charm beneath the well. The secret quest begins!');}else pushLog('The well is sealed. Hear the stories of both keepers first.');}
+   else if(g.x===40&&g.y===38){if(g.charm&&g.mira&&g.rowan&&!g.blade){g.blade=true;g.level=2;pushLog('The Whispering Shrine grants the STAR-FORGED BLADE!');}else pushLog('The shrine is dormant. The two keepers and the Moonstone are required.');}
+   else pushLog('Nothing here answers your call.');
+  }
+  if(type==='talk'&&dialog){
+   if(dialog.id==='mira')g.mira=true;
+   if(dialog.id==='rowan')g.rowan=true;
+   pushLog(dialog.id==='mira'?'Mira reveals the first half of the old vow.':'Rowan reveals the second half. The well can now be opened.');
+   setDialog(null);sync();
+  }
+  if(type==='attack'){
+   const e=g.enemies.find(m=>!m.dead&&Math.abs(m.x-g.x)+Math.abs(m.y-g.y)<=1);
+   if(!e){pushLog('Your swing cuts through empty air.');return;}
+   if(e.kind==='guard'&&!g.blade){g.hp=Math.max(0,g.hp-1);pushLog('Your worn sword cannot pierce the Ash Guard!');}
+   else{e.dead=true;g.gold+=5;pushLog(e.name+' defeated. +5 gold.');}
+  }
+  if(g.hp<=0){g.ending='fallen';setEnding('fallen');}
+  if(g.x>=62&&g.y<=7){g.ending=g.blade?'secret':'fallen';setEnding(g.ending);pushLog(g.blade?'The Star-forged Blade breaks the Ash King’s curse.':'The Ash King claims the crown. Vesperyn falls.');}
+  sync();
+ },[dialog,pushLog,sync]);
+ useEffect(()=>{const g={...START,hp:6,gold:0,blade:false,charm:false,mira:false,rowan:false,level:1,facing:{x:0,y:-1},enemies:ENEMIES.map(e=>({...e,dead:false})),ending:''};gameRef.current=g;sync();
+  const canvas=canvasRef.current,ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
+  let raf=0,last=0,step=0;
+  const draw=()=>{
+   const c=gameRef.current;if(!c)return;
+   const ox=Math.max(0,Math.min(MAP_W-VIEW_W,c.x-Math.floor(VIEW_W/2))),oy=Math.max(0,Math.min(MAP_H-VIEW_H,c.y-Math.floor(VIEW_H/2)));
+   ctx.clearRect(0,0,canvas.width,canvas.height);
+   for(let sy=0;sy<VIEW_H;sy++)for(let sx=0;sx<VIEW_W;sx++){const wx=ox+sx,wy=oy+sy;drawTile(ctx,sx,sy,terrain(wx,wy),wx,wy);}
+   // Landmarks
+   const label=(x,y,t)=>{const sx=x-ox,sy=y-oy;if(sx>=0&&sy>=0&&sx<VIEW_W&&sy<VIEW_H){ctx.fillStyle='#e6d6a5';ctx.font='bold 8px monospace';ctx.fillText(t,sx*TILE-5,sy*TILE-7);}};
+   label(9,33,'ELDER-GLEN');label(36,31,'WHISPERING GROVE');label(57,5,'ASHEN CITADEL');
+   // shrine and well
+   for(const [x,y,sym] of [[40,38,'✦'],[13,38,'◉']]){const sx=x-ox,sy=y-oy;if(sx>=0&&sy>=0&&sx<VIEW_W&&sy<VIEW_H){ctx.fillStyle='#d7d6a1';ctx.font='18px monospace';ctx.fillText(sym,sx*TILE+4,sy*TILE+18);}}
+   NPCS.forEach(n=>{const sx=n.x-ox,sy=n.y-oy;if(sx>=0&&sy>=0&&sx<VIEW_W&&sy<VIEW_H){sprite(ctx,sx*TILE+12,sy*TILE+15,'npc',n.color);ctx.fillStyle='#f0e8d2';ctx.font='7px monospace';ctx.fillText(n.name,sx*TILE-4,sy*TILE+2);}});
+   c.enemies.forEach(e=>{if(e.dead)return;const sx=e.x-ox,sy=e.y-oy;if(sx>=0&&sy>=0&&sx<VIEW_W&&sy<VIEW_H)sprite(ctx,sx*TILE+12,sy*TILE+15,e.kind);});
+   sprite(ctx,(c.x-ox)*TILE+12,(c.y-oy)*TILE+15,'hero');
+   // vignette and location strip
+   ctx.fillStyle='rgba(3,9,6,.45)';ctx.fillRect(0,0,canvas.width,18);
+   ctx.fillStyle='#d9e8dc';ctx.font='bold 9px monospace';ctx.fillText(terrain(c.x,c.y).toUpperCase()+'  •  '+String(c.x).padStart(2,'0')+':'+String(c.y).padStart(2,'0'),8,12);
+   raf=requestAnimationFrame(draw);
+  };
+  const keydown=e=>{const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();keysRef.current[k]=true;if(k==='e')action('interact');if(k===' ')action('attack');};
+  const keyup=e=>{keysRef.current[e.key.toLowerCase()]=false;};
+  let lastMove=0;const loop=t=>{if(t-lastMove>125&&!dialog&&!ending){const k=keysRef.current;let d=null;if(k.w||k.arrowup)d=[0,-1];else if(k.s||k.arrowdown)d=[0,1];else if(k.a||k.arrowleft)d=[-1,0];else if(k.d||k.arrowright)d=[1,0];if(d){action('move',...d);lastMove=t;}}};
+  const tick=t=>{loop(t);draw();};
+  window.addEventListener('keydown',keydown);window.addEventListener('keyup',keyup);
+  const onBlur=()=>{keysRef.current={};};window.addEventListener('blur',onBlur);
+  raf=requestAnimationFrame(function frame(t){tick(t);raf=requestAnimationFrame(frame);});
+  return()=>{cancelAnimationFrame(raf);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',onBlur);};
+ },[]);
+ const button=(label,type,dx=0,dy=0)=> <button className="game-button" onClick={()=>action(type,dx,dy)}>{label}</button>;
+ return <main className="rpg-shell">
+  <header className="rpg-header"><div className="rpg-crest">♜</div><div><div className="rpg-kicker">AN OPEN-WORLD PIXEL FANTASY RPG</div><h1>VESPERYN</h1><p>THE KINGDOM BEYOND THE VEIL</p></div><div className="chapter-mark">CHAPTER I <b>·</b> THE FALLING VEIL</div></header>
+  <section className="rpg-intro"><b>THE PROPHECY IS NOT KIND.</b><span>The Ash King is destined to win. Unless you uncover the secret that history tried to bury.</span></section>
+  <div className="rpg-layout">
+   <section className="world-panel"><div className="world-bar"><span>THE VEILED LANDS</span><span>PIXEL WORLD · EXPLORE FREELY</span></div><div className="canvas-frame"><canvas ref={canvasRef} width={VIEW_W*TILE} height={VIEW_H*TILE} aria-label="Vesperyn pixel-art game world"/></div>
+    <div className="game-controls"><div className="dpad">{button('▲','move',0,-1)}<div>{button('◀','move',-1,0)}{button('▼','move',0,1)}{button('▶','move',1,0)}</div></div><div className="key-guide"><span><b>WASD / ARROWS</b> MOVE</span><span><b>E</b> INTERACT</span><span><b>SPACE</b> ATTACK</span></div><div className="action-row">{button('✦ INTERACT','interact')}{button('⚔ ATTACK','attack')}</div></div>
+    <div className="world-tip">Explore the whole map. The camera follows your hero. Forests and lakes block your path; roads connect the kingdom.</div>
+   </section>
+   <aside className="rpg-sidebar">
+    <section className="rpg-card"><div className="card-heading">ADVENTURER</div><h2>THE VEILWALKER</h2><div className="rpg-stat"><span>VITALITY</span><b className="hearts">{'♥'.repeat(hud.hp)}{'♡'.repeat(6-hud.hp)}</b></div><div className="rpg-stat"><span>GOLD</span><b>◈ {hud.gold}</b></div><div className="rpg-stat"><span>WEAPON</span><b>{hud.weapon}</b></div><div className="rpg-stat"><span>RELIC</span><b>{hud.charm?'MOONSTONE':'—'}</b></div></section>
+    <section className="rpg-card journal"><div className="card-heading">✦ JOURNAL / ACTIVE QUEST</div><h3>{hud.blade?'THE SECRET IS REVEALED':'THE SERPENT CROWN'}</h3><p>{hud.quest}</p><div className="quest-steps"><span className={hud.mira?'done':''}>01 · MIRA</span><span className={hud.rowan?'done':''}>02 · ROWAN</span><span className={hud.charm?'done':''}>03 · MOONSTONE</span><span className={hud.blade?'done':''}>04 · STAR BLADE</span></div></section>
+    <section className="rpg-card"><div className="card-heading">CHRONICLE</div>{log.map((s,i)=><p className="log-line" key={i}>{s}</p>)}</section>
+    <section className="rpg-card legend"><div className="card-heading">FIELD GUIDE</div><p>♟ You · <i>✦</i> Shrine</p><p>☠ Hostile · <i>▥</i> Citadel</p><p>Find both keepers to reveal the hidden quest.</p></section>
+   </aside>
+  </div>
+  <footer className="rpg-footer">VESPERYN <b>✦</b> A KINGDOM OF SHADOWS, SECRETS & SECOND CHANCES</footer>
+  {dialog&&<div className="rpg-overlay"><section className="rpg-dialog"><div className="card-heading">{dialog.role}</div><h2>{dialog.name}</h2><p>{dialog.lines.join(' ')}</p><div className="dialog-actions"><button className="game-button" onClick={()=>action('talk')}>LISTEN TO THE TALE</button><button className="game-button secondary" onClick={()=>setDialog(null)}>LEAVE</button></div></section></div>}
+  {ending&&<div className="rpg-overlay"><section className="rpg-dialog ending-card"><div className="rpg-crest">♜</div><div className="rpg-kicker">THE CHRONICLES OF VESPERYN</div><h2>{ending==='secret'?'THE VEIL IS LIFTED':'THE ASH KING ASCENDS'}</h2><p>{ending==='secret'?'You found the keepers, uncovered the Moonstone, and claimed the Star-forged Blade. The Ash King falls. A hidden dawn breaks over Vesperyn.':'The Ash King claims the throne. The emerald banners fall. Vesperyn is swallowed by shadow. The prophecy is fulfilled.'}</p><button className="game-button" onClick={()=>window.location.reload()}>PLAY AGAIN</button></section></div>}
+ </main>;
 }
