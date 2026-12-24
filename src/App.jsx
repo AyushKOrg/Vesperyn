@@ -77,9 +77,9 @@ export default function App(){
  const [hud,setHud]=useState({hp:6,gold:0,weapon:'Worn sword',quest:'Find Mira in Elder-glen.',charm:false,blade:false,level:1});
  const [dialog,setDialog]=useState(null),[ending,setEnding]=useState(''),[log,setLog]=useState(['You awaken on the old road. Find the keepers of Elder-glen.']);
  const pushLog=useCallback((s)=>setLog(v=>[s,...v].slice(0,4)),[]);
- const sync=useCallback(()=>{const g=gameRef.current;if(!g)return;setHud({hp:g.hp,gold:g.gold,weapon:g.blade?'Star-forged Blade':'Worn sword',quest:g.blade?'The secret is revealed. Enter the Ashen Citadel.':g.charm?'Carry the Moonstone to the Whispering Shrine.':g.mira&&g.rowan?'Search beneath the old village well.':g.mira?'Find Old Rowan in the village ruins.':'Speak to Mira in Elder-glen.',charm:g.charm,blade:g.blade,level:g.level});},[]);
+ const sync=useCallback(()=>{const g=gameRef.current;if(!g)return;setHud({hp:g.hp,gold:g.gold,weapon:g.blade?'Star-forged Blade':'Worn sword',quest:g.blade?'The secret is revealed. Enter the Ashen Citadel.':g.charm?'Carry the Moonstone to the Whispering Shrine.':g.mira&&g.rowan?'Search beneath the old village well.':g.mira?'Find Old Rowan in the village ruins.':'Speak to Mira in Elder-glen.',charm:g.charm,blade:g.blade,mira:g.mira,rowan:g.rowan,level:g.level});},[]);
  const action=useCallback((type,dx=0,dy=0)=>{
-  const g=gameRef.current;if(!g||g.ending||dialogRef.current)return;
+  const g=gameRef.current;if(!g||g.ending||(dialogRef.current&&type!=='talk'))return;
   if(type==='move'){
    const nx=g.x+dx,ny=g.y+dy;
    if(!blocked(nx,ny)){g.x=nx;g.y=ny;g.facing={x:dx,y:dy};}
