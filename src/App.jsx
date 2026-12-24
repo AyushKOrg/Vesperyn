@@ -13,7 +13,11 @@ const ENEMIES=[
  {id:'wolf1',x:33,y:17,hp:3,name:'Thorn Wolf',kind:'wolf'},
  {id:'shade1',x:43,y:28,hp:3,name:'Gloom Wraith',kind:'shade'},
  {id:'guard1',x:60,y:9,hp:4,name:'Ash Guard',kind:'guard'},
- {id:'guard2',x:64,y:15,hp:4,name:'Ash Guard',kind:'guard'}
+ {id:'guard2',x:64,y:15,hp:4,name:'Ash Guard',kind:'guard'},
+ {id:'bat1',x:22,y:18,hp:2,name:'Cave Bat',kind:'bat'},
+ {id:'beetle1',x:36,y:25,hp:3,name:'Bramble Beetle',kind:'beetle'},
+ {id:'skeleton1',x:49,y:17,hp:3,name:'Hollow Knight',kind:'skeleton'},
+ {id:'bat2',x:47,y:35,hp:2,name:'Veil Moth',kind:'moth'}
 ];
 const key=(x,y)=>x+','+y;
 function objectiveFor(g){
@@ -82,6 +86,13 @@ function sprite(ctx,x,y,kind,color='#d9e7d8',frame=0){
  }else if(kind==='shade'){
   ctx.fillStyle='#332d59';ctx.fillRect(-8,-5,16,13);ctx.fillRect(-6,-11,12,8);ctx.fillRect(-9,1,4,5);ctx.fillRect(5,1,4,5);
   ctx.fillStyle='#7168a9';ctx.fillRect(-5,-9,10,11);ctx.fillStyle='#c9e6ff';ctx.fillRect(-4,-5,3,2);ctx.fillRect(3,-5,3,2);ctx.fillStyle='#a99bea';ctx.fillRect(-2,3,4,2);
+ }else if(kind==='bat'||kind==='moth'){
+  ctx.fillStyle=kind==='bat'?'#554b68':'#6d8e8b';ctx.fillRect(-3,-5,6,9);ctx.fillRect(-10,-9,7,5);ctx.fillRect(3,-9,7,5);ctx.fillRect(-12,-5,5,3);ctx.fillRect(7,-5,5,3);
+  ctx.fillStyle=kind==='bat'?'#f0a4a4':'#c7f4df';ctx.fillRect(-2,-3,2,2);ctx.fillRect(3,-3,2,2);
+ }else if(kind==='beetle'){
+  ctx.fillStyle='#315b48';ctx.fillRect(-8,-5,16,11);ctx.fillStyle='#5f9b69';ctx.fillRect(-6,-8,12,9);ctx.fillStyle='#c6d68a';ctx.fillRect(-3,-6,2,2);ctx.fillRect(3,-6,2,2);ctx.fillStyle='#263c2d';ctx.fillRect(-10,3,3,3);ctx.fillRect(7,3,3,3);
+ }else if(kind==='skeleton'){
+  ctx.fillStyle='#565c59';ctx.fillRect(-6,-8,12,15);ctx.fillStyle='#d6d1b7';ctx.fillRect(-5,-16,10,8);ctx.fillRect(-7,-13,14,3);ctx.fillStyle='#262b2b';ctx.fillRect(-3,-13,2,2);ctx.fillRect(3,-13,2,2);ctx.fillRect(-5,1,10,2);ctx.fillStyle='#a7b0a9';ctx.fillRect(7,-5,2,14);
  }else if(kind==='guard'){
   ctx.fillStyle='#56332d';ctx.fillRect(-8,-7,16,15);ctx.fillStyle='#9b5144';ctx.fillRect(-7,-8,14,11);
   ctx.fillStyle='#aeb8b1';ctx.fillRect(-7,-15,14,8);ctx.fillStyle='#d2d9cf';ctx.fillRect(-5,-17,10,3);
@@ -92,6 +103,14 @@ function sprite(ctx,x,y,kind,color='#d9e7d8',frame=0){
   ctx.fillStyle='#27392e';ctx.fillRect(-6,-20,12,4);ctx.fillStyle='#d6e4d5';ctx.fillRect(-2,-13,2,2);
  }
  ctx.restore();
+}
+function drawDecor(ctx,x,y,t,wx,wy){
+ const seed=(wx*31+wy*17)%13,px=x*TILE,py=y*TILE;
+ if(t==='grass'&&seed===0){ctx.fillStyle='#315c39';ctx.fillRect(px+5,py+13,13,7);ctx.fillStyle='#477d4b';ctx.fillRect(px+7,py+10,9,6);ctx.fillStyle='#78a65b';ctx.fillRect(px+9,py+9,3,2);}
+ else if((t==='grass'||t==='grove')&&seed===3){ctx.fillStyle='#d7c77b';ctx.fillRect(px+6,py+7,2,2);ctx.fillRect(px+15,py+14,2,2);ctx.fillStyle='#5f9962';ctx.fillRect(px+7,py+9,1,4);ctx.fillRect(px+16,py+16,1,4);}
+ else if((t==='grass'||t==='path')&&seed===6){ctx.fillStyle='#59635a';ctx.fillRect(px+5,py+15,10,6);ctx.fillStyle='#8a9688';ctx.fillRect(px+7,py+14,6,3);}
+ else if(t==='grove'&&seed===8){ctx.fillStyle='#73533c';ctx.fillRect(px+9,py+12,6,10);ctx.fillStyle='#3d754b';ctx.fillRect(px+4,py+5,16,10);ctx.fillStyle='#65a06a';ctx.fillRect(px+8,py+3,8,6);}
+ else if(t==='lake'&&seed===4){ctx.fillStyle='#8bd0bd';ctx.fillRect(px+4,py+5,8,1);ctx.fillRect(px+15,py+15,6,1);}
 }
 function drawTile(ctx,x,y,t,wx,wy){
  const px=x*TILE,py=y*TILE,seed=(wx*17+wy*31)%7;
@@ -117,7 +136,7 @@ export default function App(){
    const nx=g.x+dx,ny=g.y+dy;
    if(!blocked(nx,ny)){g.x=nx;g.y=ny;g.facing={x:dx,y:dy};
     // Nearby enemies hunt the player and strike when they reach them.
-    g.enemies.forEach(m=>{if(m.dead)return;const dist=Math.abs(m.x-g.x)+Math.abs(m.y-g.y);if(dist<=1){g.hp=Math.max(0,g.hp-1);pushLog(m.name+' strikes you!');}else if(dist<=7){const sx=Math.sign(g.x-m.x),sy=Math.sign(g.y-m.y);const candidates=Math.abs(g.x-m.x)>=Math.abs(g.y-m.y)?[[sx,0],[0,sy]]:[[0,sy],[sx,0]];for(const [ex,ey] of candidates){if((ex||ey)&&!blocked(m.x+ex,m.y+ey)&&!g.enemies.some(o=>o!==m&&!o.dead&&o.x===m.x+ex&&o.y===m.y+ey)){m.x+=ex;m.y+=ey;break;}}}});
+    g.enemyStep=(g.enemyStep||0)+1;if(g.enemyStep%4===0)g.enemies.forEach(m=>{if(m.dead)return;const dist=Math.abs(m.x-g.x)+Math.abs(m.y-g.y);if(dist<=1){if(!g.lastEnemyHit||Date.now()-g.lastEnemyHit>850){g.hp=Math.max(0,g.hp-1);g.lastEnemyHit=Date.now();pushLog(m.name+' strikes you!');}}else if(dist<=7){const sx=Math.sign(g.x-m.x),sy=Math.sign(g.y-m.y);const candidates=Math.abs(g.x-m.x)>=Math.abs(g.y-m.y)?[[sx,0],[0,sy]]:[[0,sy],[sx,0]];for(const [ex,ey] of candidates){if((ex||ey)&&!blocked(m.x+ex,m.y+ey)&&!g.enemies.some(o=>o!==m&&!o.dead&&o.x===m.x+ex&&o.y===m.y+ey)){m.x+=ex;m.y+=ey;break;}}}});
    }
   }
   if(type==='interact'){
@@ -151,7 +170,7 @@ export default function App(){
    const c=gameRef.current;if(!c)return;
    const ox=Math.max(0,Math.min(MAP_W-VIEW_W,Math.round(c.x)-Math.floor(VIEW_W/2))),oy=Math.max(0,Math.min(MAP_H-VIEW_H,Math.round(c.y)-Math.floor(VIEW_H/2)));
    ctx.clearRect(0,0,canvas.width,canvas.height);
-   for(let sy=0;sy<VIEW_H;sy++)for(let sx=0;sx<VIEW_W;sx++){const wx=ox+sx,wy=oy+sy;drawTile(ctx,sx,sy,terrain(wx,wy),wx,wy);}
+   for(let sy=0;sy<VIEW_H;sy++)for(let sx=0;sx<VIEW_W;sx++){const wx=ox+sx,wy=oy+sy,t=terrain(wx,wy);drawTile(ctx,sx,sy,t,wx,wy);drawDecor(ctx,sx,sy,t,wx,wy);}
    // Landmarks
    const label=(x,y,t)=>{const sx=x-ox,sy=y-oy;if(sx>=0&&sy>=0&&sx<VIEW_W&&sy<VIEW_H){ctx.fillStyle='#e6d6a5';ctx.font='bold 8px monospace';ctx.fillText(t,sx*TILE-5,sy*TILE-7);}};
    label(9,33,'ELDER-GLEN');label(36,31,'WHISPERING GROVE');label(57,5,'ASHEN CITADEL');
