@@ -3,10 +3,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 const MAP_W=72, MAP_H=54, TILE=24, VIEW_W=25, VIEW_H=17;
 const START={x:9,y:39};
 const NPCS=[
- {id:'mira',name:'Mira',role:'Village Keeper',x:13,y:35,color:'#e5b77e',lines:['The Ash King has taken the northern citadel.','The old vow says two keepers must reveal the hidden relic.']},
- {id:'rowan',name:'Old Rowan',role:'Keeper of the First Oath',x:18,y:31,color:'#b8c5a2',lines:['I remember the Star-forged Blade.','Mira and I guard its secret. Search beneath the well after hearing both our stories.']},
- {id:'wisp',name:'The Wisp',role:'Spirit of the Veil',x:38,y:34,color:'#a8e8d4',lines:['The shrine sleeps beneath the silver boughs.','Bring the moonstone, and the blade will choose you.']},
- {id:'scout',name:'Captain Edrin',role:'Last Royal Scout',x:57,y:12,color:'#d7a18b',lines:['The Ash King cannot be stopped by common steel.','If you found the Star-forged Blade, the citadel gate will answer.']}
+ {id:'mira',name:'Mira',role:'Village Keeper',x:13,y:35,color:'#e5b77e',lines:['The Ash King was once the kingdom’s sworn protector. He opened the Veil beneath the citadel, and something ancient answered. The capital fell in a single night.','My sister guarded the first half of the oath. I kept the second. Find Old Rowan. Together, our memories reveal the Moonstone hidden beneath this village.','Do not mistake this for a simple rescue. The Ash King knows you are coming. Every road north is watched.']},
+ {id:'rowan',name:'Old Rowan',role:'Keeper of the First Oath',x:18,y:31,color:'#b8c5a2',lines:['Before the Ash King wore a crown of cinders, he was Prince Vaelor. He tried to command the Veil to bring his family back. The Veil took his heart instead.','Mira and I swore to hide the Moonstone. It is the key to the Whispering Shrine, and the shrine can awaken the Star-forged Blade.','Take the old road east. The Wisp will test whether you carry the courage to use it.']},
+ {id:'wisp',name:'The Wisp',role:'Spirit of the Veil',x:38,y:34,color:'#a8e8d4',lines:['You carry two memories and one grief. The Moonstone remembers what the Veil tried to erase.','Place it at the shrine. The Star-forged Blade is not a weapon of strength; it cuts the bond between Vaelor and the darkness.','The Ash King waits beyond the northern gate. Without the blade, the kingdom is lost. With it, there is a chance.']},
+ {id:'scout',name:'Captain Edrin',role:'Last Royal Scout',x:57,y:12,color:'#d7a18b',lines:['I was the last scout to see Prince Vaelor before the Veil consumed him. There is still a man buried beneath that crown.','The citadel gate is ahead. If you have the Star-forged Blade, do not hesitate when the Ash King speaks.']}
 ];
 const ENEMIES=[
  {id:'slime1',x:27,y:27,hp:2,name:'Moss Slime',kind:'slime'},
@@ -96,7 +96,7 @@ export default function App(){
   const g=gameRef.current;if(!g||g.ending||(dialogRef.current&&type!=='talk'))return;
   if(type==='move'){
    const nx=g.x+dx,ny=g.y+dy;
-   if(!blocked(nx,ny)){g.x=nx;g.y=ny;g.facing={x:dx,y:dy};}
+   if(!blocked(nx,ny)){g.x=nx;g.y=ny;g.facing={x:dx,y:dy};\n    // Nearby enemies hunt the player and strike when they reach them.\n    g.enemies.forEach(m=>{if(m.dead)return;const dist=Math.abs(m.x-g.x)+Math.abs(m.y-g.y);if(dist<=1){g.hp=Math.max(0,g.hp-1);pushLog(m.name+' strikes you!');}else if(dist<=7){const sx=Math.sign(g.x-m.x),sy=Math.sign(g.y-m.y);const candidates=Math.abs(g.x-m.x)>=Math.abs(g.y-m.y)?[[sx,0],[0,sy]]:[[0,sy],[sx,0]];for(const [ex,ey] of candidates){if((ex||ey)&&!blocked(m.x+ex,m.y+ey)&&!g.enemies.some(o=>o!==m&&!o.dead&&o.x===m.x+ex&&o.y===m.y+ey)){m.x+=ex;m.y+=ey;break;}}}});\n   }
   }
   if(type==='interact'){
    const near=NPCS.find(n=>Math.abs(n.x-g.x)+Math.abs(n.y-g.y)<=1);
@@ -116,7 +116,7 @@ export default function App(){
    const e=g.enemies.find(m=>!m.dead&&Math.abs(m.x-g.x)+Math.abs(m.y-g.y)<=1);
    if(!e){pushLog('Your swing cuts through empty air.');return;}
    if(e.kind==='guard'&&!g.blade){g.hp=Math.max(0,g.hp-1);pushLog('Your worn sword cannot pierce the Ash Guard!');}
-   else{e.dead=true;g.gold+=5;pushLog(e.name+' defeated. +5 gold.');}
+   else{e.hp-=1;if(e.hp<=0){e.dead=true;g.gold+=5;pushLog(e.name+' defeated. +5 gold.');}else{pushLog(e.name+' takes a hit! '+e.hp+' strength remains.');}}
   }
   if(g.hp<=0){g.ending='fallen';setEnding('fallen');}
   if(g.x>=62&&g.y<=7){g.ending=g.blade?'secret':'fallen';setEnding(g.ending);pushLog(g.blade?'The Star-forged Blade breaks the Ash King’s curse.':'The Ash King claims the crown. Vesperyn falls.');}
@@ -141,7 +141,7 @@ export default function App(){
    c.enemies.forEach(e=>{if(e.dead)return;const sx=e.x-ox,sy=e.y-oy;if(sx>=0&&sy>=0&&sx<VIEW_W&&sy<VIEW_H)sprite(ctx,sx*TILE+12,sy*TILE+15,e.kind);});
    sprite(ctx,(c.x-ox)*TILE+12,(c.y-oy)*TILE+15,'hero');
    // vignette and location strip
-   ctx.fillStyle='rgba(3,9,6,.45)';ctx.fillRect(0,0,canvas.width,18);
+   ctx.fillStyle='rgba(3,9,6,.78)';ctx.fillRect(0,0,canvas.width,18);
    ctx.fillStyle='#d9e8dc';ctx.font='bold 9px monospace';ctx.fillText(terrain(c.x,c.y).toUpperCase()+'  •  '+String(c.x).padStart(2,'0')+':'+String(c.y).padStart(2,'0'),8,12);
    raf=requestAnimationFrame(draw);
   };
